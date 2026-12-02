@@ -797,8 +797,8 @@ function toggleTheme() {
 // ====== CẤU HÌNH (Config) ======
 const CONFIG = {
     // Link Google Sheet dữ liệu nhân viên điền ODO
-    SHEET_EMPLOYEE_ID: '1vI_rzcjX6F12SOm06QvEo9W2s5kiDjYcRtvm2kWuCXo',
-    SHEET_EMPLOYEE_GIDS: ['409459817', '1274066622'],
+    SHEET_EMPLOYEE_ID: '1K5stwyap5g72FIhgFTncg0YK9NwK1dHKFyJwG0BXLYw',
+    SHEET_EMPLOYEE_GIDS: ['0'],
 
     // Link Google Sheet đối soát nhà cung cấp xe
     SHEET_SUPPLIER_ID: '14zXhTqxD7VsN_PE3OxNY7hLss8zxG4zUNT_cNN9QV90',
@@ -1273,13 +1273,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // Tự động tính kỳ đối soát hiện tại (ngày < 26 → tháng trước, ngày >= 26 → tháng này)
     const now = new Date();
     let cycleYear = now.getFullYear();
-    let cycleMonth = now.getMonth() - 1; // 0-indexed
+    let cycleMonth = now.getDate() >= 26 ? now.getMonth() : (now.getMonth() - 1); // 0-indexed
     if (cycleMonth < 0) { cycleMonth = 11; cycleYear -= 1; }
     const currentMonthStr = `${cycleYear}-${String(cycleMonth + 1).padStart(2, '0')}`;
 
     const monthSelect = document.getElementById('filterMonth');
     let optionsHtml = '';
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
         let y = cycleYear;
         let m = cycleMonth - i;
         while (m < 0) { m += 12; y -= 1; }
@@ -2139,7 +2139,7 @@ async function loadAllData() {
                 try {
                     const empTabs = await getSheetTabNames(CONFIG.SHEET_EMPLOYEE_ID);
                     if (empTabs.length > 0) {
-                        const formTabs = empTabs.filter(t => /form|response|câu trả lời/i.test(t.name));
+                        const formTabs = empTabs.filter(t => /form|response|câu trả lời|gxt/i.test(t.name));
                         if (formTabs.length > 0) {
                             empGids = formTabs.map(t => t.gid);
                             console.log(`📋 Auto-discovered ${formTabs.length} Form tabs: ${formTabs.map(t => t.name + '(gid=' + t.gid + ')').join(', ')}`);
@@ -2170,11 +2170,16 @@ async function loadAllData() {
                 if (CONFIG.ARCHIVE_SHEET_ID) {
                     try {
                         const archTabs = await getSheetTabNames(CONFIG.ARCHIVE_SHEET_ID);
-                        const odoTabs = archTabs.filter(t => t.name.startsWith('odo_data'));
+                        let odoTabs = archTabs.filter(t => t.name.startsWith('odo_data'));
+                        if (odoTabs.length === 0 && CONFIG.ARCHIVE_GIDS) {
+                            odoTabs = Object.entries(CONFIG.ARCHIVE_GIDS)
+                                .filter(([k, v]) => k.startsWith('odo_data') && v)
+                                .map(([name, gid]) => ({ name, gid }));
+                        }
                         for (const tab of odoTabs) {
                             const r = await fetchSheetJSONP(CONFIG.ARCHIVE_SHEET_ID, tab.gid);
                             if (r && r.length > 0) {
-                                r.forEach((row, idx) => { if(row) { row._gid = (row[row.length-2] || '').toString(); row._sheetRow = parseInt(row[row.length-1]) || (idx+2); } });
+                                r.forEach((row, idx) => { if(row) { row._isArchive = true; row._gid = (row[row.length-2] || '').toString(); row._sheetRow = parseInt(row[row.length-1]) || (idx+2); } });
                                 empRowsArrays.push(r);
                             }
                         }
@@ -2192,7 +2197,12 @@ async function loadAllData() {
             try {
                 let archiveEmpRows = [];
                 const archTabs = await getSheetTabNames(CONFIG.ARCHIVE_SHEET_ID);
-                const odoTabs = archTabs.filter(t => t.name.startsWith('odo_data'));
+                let odoTabs = archTabs.filter(t => t.name.startsWith('odo_data'));
+                if (odoTabs.length === 0 && CONFIG.ARCHIVE_GIDS) {
+                    odoTabs = Object.entries(CONFIG.ARCHIVE_GIDS)
+                        .filter(([k, v]) => k.startsWith('odo_data') && v)
+                        .map(([name, gid]) => ({ name, gid }));
+                }
                 for (const tab of odoTabs) {
                     const r = await fetchSheetJSONP(CONFIG.ARCHIVE_SHEET_ID, tab.gid);
                     if (r && r.length > 0) archiveEmpRows = archiveEmpRows.concat(r);
@@ -2201,6 +2211,7 @@ async function loadAllData() {
                 if (archiveEmpRows.length > 0) {
                     archiveEmpRows.forEach((r, idx) => {
                         if (r) {
+                            r._isArchive = true;
                             r._gid = (r[r.length - 2] || '').toString();
                             r._sheetRow = parseInt(r[r.length - 1]) || (idx + 2);
                         }
@@ -2422,13 +2433,18 @@ async function loadAllData() {
 
             const jsMatchKey = dateStr && normPlate ? `${dateStr}_${normPlate}` : '';
             let matchKey = '';
-            if (gid === '1274066622') {
-                matchKey = (r[14] || '').trim(); // Column O
-            } else if (gid === '409459817') {
-                matchKey = (r[16] || '').trim(); // Column Q
-            } else {
-                matchKey = (r[15] || '').trim(); // Fallback
+            if (!r._isArchive) {
+                if (gid === '1274066622' || gid === '2086091029') {
+                    matchKey = (r[14] || '').trim(); // Column O
+                } else if (gid === '409459817' || gid === '0') {
+                    matchKey = (r[16] || '').trim(); // Column Q
+                } else {
+                    matchKey = (r[15] || '').trim(); // Fallback
+                }
+            } else if (r.length > 18) {
+                matchKey = (r[r.length - 3] || '').trim();
             }
+            if (matchKey && !/[\/\-]/.test(matchKey)) matchKey = '';
 
             // Parse ngày DD/MM/YYYY hoặc DD-MM-YYYY
             const dateParts = dateStr.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);

@@ -434,6 +434,179 @@
             --accent-glow: rgba(15, 143, 129, 0.2);
             --shadow: 0 4px 20px rgba(0,0,0,0.08);
         }
+
+        /* ====== RIGHT-CLICK COPY & EDIT ODO CELLS ====== */
+        td.odo-editable-cell {
+            position: relative;
+            cursor: context-menu;
+            transition: background-color 0.12s ease, box-shadow 0.12s ease;
+        }
+        td.odo-editable-cell:hover {
+            background-color: rgba(20, 184, 166, 0.08);
+        }
+        td.odo-editable-cell.odo-ctx-active {
+            background-color: rgba(20, 184, 166, 0.18) !important;
+            box-shadow: inset 0 0 0 1.5px var(--accent);
+        }
+        td.odo-editable-cell.odo-cell-edited::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #f59e0b;
+            box-shadow: 0 0 4px rgba(245, 158, 11, 0.7);
+            pointer-events: none;
+        }
+        #odoContextMenu {
+            display: none;
+            position: fixed;
+            z-index: 100000;
+            min-width: 185px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+            padding: 5px;
+            user-select: none;
+            backdrop-filter: blur(10px);
+        }
+        #odoContextMenu .odo-ctx-header {
+            padding: 5px 10px 6px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 240px;
+        }
+        #odoContextMenu button.odo-ctx-item {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            background: transparent;
+            border: none;
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-size: 13px;
+            font-weight: 600;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.12s ease, color 0.12s ease;
+        }
+        #odoContextMenu button.odo-ctx-item:hover {
+            background: rgba(20, 184, 166, 0.16);
+            color: var(--accent);
+        }
+        #odoContextMenu button.odo-ctx-item.danger:hover {
+            background: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+        }
+        .odo-inline-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            min-width: 90px;
+            width: 100%;
+        }
+        .odo-inline-input {
+            width: 100%;
+            min-width: 72px;
+            padding: 3px 6px;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-primary);
+            background: var(--bg-primary);
+            border: 1.5px solid var(--accent);
+            border-radius: 4px;
+            outline: none;
+            box-sizing: border-box;
+        }
+        .odo-inline-btn {
+            padding: 2px 5px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1.2;
+            flex-shrink: 0;
+        }
+        #odoEditModal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 100001;
+            background: rgba(0, 0, 0, 0.65);
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        #odoEditModal .odo-modal-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            width: 100%;
+            max-width: 540px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+        #odoEditModal .odo-modal-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            padding: 16px 20px;
+        }
+        #odoEditModal .odo-field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        #odoEditModal .odo-field-group.full {
+            grid-column: 1 / -1;
+        }
+        #odoEditModal label {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+        #odoEditModal input, #odoEditModal select {
+            padding: 8px 10px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-size: 13px;
+            font-weight: 600;
+            outline: none;
+        }
+        #odoEditModal input:focus, #odoEditModal select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px var(--accent-glow);
+        }
+        .odo-quick-edit-btn {
+            background: rgba(20, 184, 166, 0.14);
+            color: var(--accent);
+            border: 1px solid rgba(20, 184, 166, 0.35);
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 11px;
+            cursor: pointer;
+            font-weight: 700;
+            margin-right: 4px;
+        }
+        .odo-quick-edit-btn:hover {
+            background: var(--accent);
+            color: #fff;
+        }
 </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -1344,11 +1517,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 masterList = cacheObj.masterList || [];
                 
                 employeeData.forEach(e => {
+                    if (!e._odoKey && e.sheetRow) e._odoKey = `${e.gid || '0'}_${e.sheetRow}`;
                     if (e.dateStr) {
                         const parts = String(e.dateStr).split('/');
                         if (parts.length === 3) e.dateObj = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
                     }
                 });
+                if (typeof applyAllOdoEdits === 'function') applyAllOdoEdits();
                 supplierData.forEach(s => {
                     if (s.dateStr) {
                         const parts = String(s.dateStr).split('/');
@@ -2062,6 +2237,25 @@ async function loadCloudData() {
                 } catch(e) { console.error("Error:", e); }
             }
 
+            // Đồng bộ Chỉnh sửa ODO Nhân viên (__ODO_EDITS__)
+            try {
+                const localOdoEdits = JSON.parse(localStorage.getItem('GHN_ODO_EDITS') || '{}');
+                let parsedCloudOdoEdits = {};
+                if (cloudOverrides['__ODO_EDITS__']) {
+                    parsedCloudOdoEdits = cloudOverrides['__ODO_EDITS__'];
+                    if (typeof parsedCloudOdoEdits === 'string') parsedCloudOdoEdits = JSON.parse(parsedCloudOdoEdits);
+                }
+                const mergedOdoEdits = typeof mergeOdoEditsObjects === 'function'
+                    ? mergeOdoEditsObjects(localOdoEdits, parsedCloudOdoEdits)
+                    : { ...parsedCloudOdoEdits, ...localOdoEdits };
+                localStorage.setItem('GHN_ODO_EDITS', JSON.stringify(mergedOdoEdits));
+                if (Object.keys(mergedOdoEdits).length > 0 && JSON.stringify(mergedOdoEdits) !== JSON.stringify(parsedCloudOdoEdits)) {
+                    if (typeof syncToCloud === 'function') {
+                        syncToCloud('__ODO_EDITS__', JSON.stringify(mergedOdoEdits), undefined, mergedLogs['__ODO_EDITS__']);
+                    }
+                }
+            } catch(e) { console.error("Error syncing __ODO_EDITS__:", e); }
+
             localStorage.setItem('GHN_NCC_TRIP_OVERRIDES', JSON.stringify(mergedOverrides));
             localStorage.setItem('GHN_NCC_TRIP_NOTES', JSON.stringify(mergedNotes));
             localStorage.setItem('GHN_ACTION_LOGS', JSON.stringify(mergedLogs));
@@ -2458,8 +2652,15 @@ async function loadAllData() {
             // Lưu dòng gốc trong Sheet (headers=1 → data row 0 = sheet row 2)
             const sheetRow = r._sheetRow || (i + 2);
 
+            const odoKey = `${gid}_${sheetRow}`;
+            const formattedPlateInit = typeof formatPlate === 'function' ? formatPlate(plate) : plate;
             const entry = {
                 id: `${dateStr}_${code || name}_${normPlate}`, // Khóa chống trùng lặp
+                _odoKey: odoKey,
+                _rawSnapshot: {
+                    dateStr, name, code, plate: formattedPlateInit, supplier, shortWH,
+                    hourStart, hourEnd, kmStart: String(kmStart || ''), kmEnd: String(kmEnd || '')
+                },
                 name, code, area, dateStr, dateObj, plate, supplier, warehouse, shortWH,
                 kmStart, kmEnd, hourStart, hourEnd, imgStart, imgEnd, matchKey, jsMatchKey, fullName, sheetRow, gid
             };
@@ -2470,6 +2671,8 @@ async function loadAllData() {
                 employeeData.push(entry);
             }
         }
+
+        if (typeof applyAllOdoEdits === 'function') applyAllOdoEdits();
 
         // ═══════════════════════════════════════
         // SỬA TÊN NV BỊ GÕ NHẦM THÀNH BIỂN SỐ XE
@@ -2558,6 +2761,9 @@ async function loadAllData() {
                 }
             }
         });
+
+        // Áp dụng lại các chỉnh sửa trực tiếp của quản lý (ưu tiên cao nhất sau chuẩn hóa)
+        if (typeof applyAllOdoEdits === 'function') applyAllOdoEdits();
 
         // Cập nhật lại allEmployeeNames sau khi đã chuẩn hóa
         allEmployeeNames.clear();
@@ -3053,6 +3259,8 @@ function renderDailyTable(filtered) {
 
         let tripHtml = '<span style="color:var(--text-muted);">—</span>';
         let routeHtml = '<span style="color:var(--text-muted);">—</span>';
+        let matchedTripCodeVal = '';
+        let matchedRouteVal = '';
         if (typeof lastmileData !== 'undefined' && lastmileData.length > 0) {
             const normPlate = e.plate ? String(e.plate).trim().toLowerCase().replace(/[-\s\.]/g, '') : '';
             const empCode = e.code ? String(e.code).trim() : '';
@@ -3072,30 +3280,36 @@ function renderDailyTable(filtered) {
                 });
             }
             if (trip && trip.tripCode) {
+                matchedTripCodeVal = String(trip.tripCode);
                 tripHtml = `<a href="https://nhanh.ghn.vn/lastmile/trip-detail/${trip.tripCode}" target="_blank" style="color:var(--success);text-decoration:underline;"><strong>${trip.tripCode}</strong></a>`;
-                if (trip.route) routeHtml = escapeHtml(trip.route);
+                if (trip.route) {
+                    matchedRouteVal = String(trip.route);
+                    routeHtml = escapeHtml(trip.route);
+                }
             }
         }
 
         const sheetUrl = `https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_EMPLOYEE_ID}/edit#gid=${e.gid}&range=A${e.sheetRow}`;
+        const odoKey = getOdoEntryKey(e);
+        const edAttr = (field, copyVal) => buildOdoCellAttr(e, odoKey, field, copyVal);
 
         html += `<tr>
             <td>${i + 1}</td>
-            <td style="white-space:nowrap; font-weight:700;">${escapeHtml(e.dateStr)}</td>
-            <td style="font-weight:700;">${escapeHtml(e.name)}</td>
-            <td><span class="badge badge-info">${escapeHtml(e.code) || '—'}</span></td>
-            <td style="font-family:Calibri, sans-serif; font-weight:700;">${escapeHtml(formatPlate(e.plate) || '-')}</td>
-            <td style="font-size:12px;">${escapeHtml(e.supplier)}</td>
-            <td><span class="badge" style="${warehouseColor(e.shortWH)}">${escapeHtml(e.shortWH)}</span></td>
-            <td style="font-family:Calibri, sans-serif;white-space:nowrap;">${escapeHtml(e.hourStart || '—')}</td>
-            <td style="font-family:Calibri, sans-serif;white-space:nowrap;">${escapeHtml(e.hourEnd || '—')}</td>
-            <td style="font-weight:700;color:${otColor};text-align:center;">${escapeHtml(otDisplay)}</td>
-            <td style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgStart && e.imgStart.startsWith('http')) ? `<a href="${e.imgStart}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO đi">${escapeHtml(String(e.kmStart))}</a>` : escapeHtml(String(e.kmStart))}</td>
-            <td style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgEnd && e.imgEnd.startsWith('http')) ? `<a href="${e.imgEnd}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO về">${escapeHtml(String(e.kmEnd))}</a>` : escapeHtml(String(e.kmEnd))}</td>
-            <td style="font-weight:700; color:${!isNaN(km) && km < 0 ? 'var(--danger)' : !isNaN(km) && km > 200 ? 'var(--danger)' : !isNaN(km) && km > 150 ? '#f0ad4e' : 'var(--success)'}">${!isNaN(km) && km < 0 ? '⚠️ ' + escapeHtml(String(kmDisplay)) + ' (gõ sai!)' : escapeHtml(String(kmDisplay))}</td>
-            <td style="font-size:12px; min-width: 250px; white-space: normal;">${routeHtml}</td>
-            <td>${tripHtml}</td>
-            <td><a href="${sheetUrl}" target="_blank" style="color:var(--primary);text-decoration:underline;font-size:12px;white-space:nowrap;">Dòng ${e.sheetRow}</a></td>
+            <td ${edAttr('dateStr', e.dateStr)} style="white-space:nowrap; font-weight:700;">${escapeHtml(e.dateStr)}</td>
+            <td ${edAttr('name', e.name)} style="font-weight:700;">${escapeHtml(e.name)}</td>
+            <td ${edAttr('code', e.code || '')}><span class="badge badge-info">${escapeHtml(e.code) || '—'}</span></td>
+            <td ${edAttr('plate', formatPlate(e.plate) || '')} style="font-family:Calibri, sans-serif; font-weight:700;">${escapeHtml(formatPlate(e.plate) || '-')}</td>
+            <td ${edAttr('supplier', e.supplier || '')} style="font-size:12px;">${escapeHtml(e.supplier)}</td>
+            <td ${edAttr('shortWH', e.shortWH || '')}><span class="badge" style="${warehouseColor(e.shortWH)}">${escapeHtml(e.shortWH)}</span></td>
+            <td ${edAttr('hourStart', e.hourStart || '')} style="font-family:Calibri, sans-serif;white-space:nowrap;">${escapeHtml(e.hourStart || '—')}</td>
+            <td ${edAttr('hourEnd', e.hourEnd || '')} style="font-family:Calibri, sans-serif;white-space:nowrap;">${escapeHtml(e.hourEnd || '—')}</td>
+            <td ${edAttr('hourEnd', otDisplay === '—' ? '' : otDisplay)} style="font-weight:700;color:${otColor};text-align:center;">${escapeHtml(otDisplay)}</td>
+            <td ${edAttr('kmStart', String(e.kmStart || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgStart && e.imgStart.startsWith('http')) ? `<a href="${e.imgStart}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO đi (Chuột phải để Copy/Sửa)">${escapeHtml(String(e.kmStart))}</a>` : escapeHtml(String(e.kmStart))}</td>
+            <td ${edAttr('kmEnd', String(e.kmEnd || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgEnd && e.imgEnd.startsWith('http')) ? `<a href="${e.imgEnd}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO về (Chuột phải để Copy/Sửa)">${escapeHtml(String(e.kmEnd))}</a>` : escapeHtml(String(e.kmEnd))}</td>
+            <td ${edAttr('_row_km', isNaN(km) ? '' : String(km))} style="font-weight:700; color:${!isNaN(km) && km < 0 ? 'var(--danger)' : !isNaN(km) && km > 200 ? 'var(--danger)' : !isNaN(km) && km > 150 ? '#f0ad4e' : 'var(--success)'}">${!isNaN(km) && km < 0 ? '⚠️ ' + escapeHtml(String(kmDisplay)) + ' (gõ sai!)' : escapeHtml(String(kmDisplay))}</td>
+            <td class="odo-editable-cell" data-odo-keys="${escapeHtml(odoKey)}" data-odo-readonly="1" data-odo-copy="${escapeHtml(matchedRouteVal)}" style="font-size:12px; min-width: 250px; white-space: normal;">${routeHtml}</td>
+            <td class="odo-editable-cell" data-odo-keys="${escapeHtml(odoKey)}" data-odo-readonly="1" data-odo-copy="${escapeHtml(matchedTripCodeVal)}">${tripHtml}</td>
+            <td style="white-space:nowrap;"><button class="odo-quick-edit-btn" data-odo-keys="${escapeHtml(odoKey)}" onclick="openOdoEditModalFromBtn(this)" title="Sửa trực tiếp báo cáo này">✏️</button><a href="${sheetUrl}" target="_blank" style="color:var(--primary);text-decoration:underline;font-size:12px;white-space:nowrap;">Dòng ${e.sheetRow}</a></td>
         </tr>`;
     });
 
@@ -3538,9 +3752,11 @@ function renderFraudWarnings(filtered) {
             return '';
         }).join(' ');
 
-        const editLink = e.sheetRow
+        const odoKey = getOdoEntryKey(e);
+        const edAttr = (field, copyVal) => buildOdoCellAttr(e, odoKey, field, copyVal);
+        const editLink = `<button class="odo-quick-edit-btn" data-odo-keys="${escapeHtml(odoKey)}" onclick="openOdoEditModalFromBtn(this)" title="Sửa trực tiếp báo cáo này">✏️</button>` + (e.sheetRow
             ? `<a href="https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_EMPLOYEE_ID}/edit#gid=${e.gid}&range=A${e.sheetRow}" target="_blank" style="color:var(--primary);text-decoration:underline;font-size:12px;">Dòng ${e.sheetRow}</a>`
-            : '';
+            : '');
 
         // Tính otMinutes để tô màu
         let fraudOtMins = 0;
@@ -3560,19 +3776,19 @@ function renderFraudWarnings(filtered) {
 
         html += `<tr>
             <td>${i + 1}</td>
-            <td style="white-space:nowrap;font-weight:700;">${escapeHtml(e.dateStr)}</td>
-            <td style="font-weight:700;">${escapeHtml(e.name)}</td>
-            <td><span class="badge badge-info">${escapeHtml(e.code) || '—'}</span></td>
-            <td style="font-family:Calibri, sans-serif;font-weight:700;">${escapeHtml(formatPlate(e.plate) || '-')}</td>
-            <td><span class="badge" style="${warehouseColor(e.shortWH)}">${escapeHtml(e.shortWH)}</span></td>
-            <td style="font-family:Calibri, sans-serif;">${escapeHtml(e.hourStart || '—')}</td>
-            <td style="font-family:Calibri, sans-serif;">${escapeHtml(e.hourEnd || '—')}</td>
-            <td style="font-weight:700;color:${otColor};">${escapeHtml(otDisplay)}</td>
-            <td style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgStart && e.imgStart.startsWith('http')) ? `<a href="${e.imgStart}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO đi">${escapeHtml(String(e.kmStart))}</a>` : escapeHtml(String(e.kmStart))}</td>
-            <td style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgEnd && e.imgEnd.startsWith('http')) ? `<a href="${e.imgEnd}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO về">${escapeHtml(String(e.kmEnd))}</a>` : escapeHtml(String(e.kmEnd))}</td>
-            <td style="font-weight:700;color:${f.km < 0 || f.km > 200 ? 'var(--danger)' : 'var(--success)'};">${escapeHtml(String(kmDisplay))}</td>
+            <td ${edAttr('dateStr', e.dateStr)} style="white-space:nowrap;font-weight:700;">${escapeHtml(e.dateStr)}</td>
+            <td ${edAttr('name', e.name)} style="font-weight:700;">${escapeHtml(e.name)}</td>
+            <td ${edAttr('code', e.code || '')}><span class="badge badge-info">${escapeHtml(e.code) || '—'}</span></td>
+            <td ${edAttr('plate', formatPlate(e.plate) || '')} style="font-family:Calibri, sans-serif;font-weight:700;">${escapeHtml(formatPlate(e.plate) || '-')}</td>
+            <td ${edAttr('shortWH', e.shortWH || '')}><span class="badge" style="${warehouseColor(e.shortWH)}">${escapeHtml(e.shortWH)}</span></td>
+            <td ${edAttr('hourStart', e.hourStart || '')} style="font-family:Calibri, sans-serif;">${escapeHtml(e.hourStart || '—')}</td>
+            <td ${edAttr('hourEnd', e.hourEnd || '')} style="font-family:Calibri, sans-serif;">${escapeHtml(e.hourEnd || '—')}</td>
+            <td ${edAttr('hourEnd', otDisplay === '—' ? '' : otDisplay)} style="font-weight:700;color:${otColor};">${escapeHtml(otDisplay)}</td>
+            <td ${edAttr('kmStart', String(e.kmStart || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgStart && e.imgStart.startsWith('http')) ? `<a href="${e.imgStart}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO đi (Chuột phải để Copy/Sửa)">${escapeHtml(String(e.kmStart))}</a>` : escapeHtml(String(e.kmStart))}</td>
+            <td ${edAttr('kmEnd', String(e.kmEnd || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgEnd && e.imgEnd.startsWith('http')) ? `<a href="${e.imgEnd}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO về (Chuột phải để Copy/Sửa)">${escapeHtml(String(e.kmEnd))}</a>` : escapeHtml(String(e.kmEnd))}</td>
+            <td ${edAttr('_row_km', f.km !== null ? String(f.km) : '')} style="font-weight:700;color:${f.km < 0 || f.km > 200 ? 'var(--danger)' : 'var(--success)'};">${escapeHtml(String(kmDisplay))}</td>
             <td>${reasonBadges}</td>
-            <td>${editLink}</td>
+            <td style="white-space:nowrap;">${editLink}</td>
         </tr>`;
     });
 
@@ -3625,23 +3841,25 @@ function renderTypoWarnings(filtered) {
             const wrongName = t.wrong.name + (t.wrong.code ? ' ' + t.wrong.code : '');
             const correctName = t.correct.name + (t.correct.code ? ' ' + t.correct.code : '');
             let wrongHighlighted = escapeHtml(wrongName);
+            const keysStr = t.wrong.entries.map(e => getOdoEntryKey(e)).join(',');
+            const suggestAttrs = `data-odo-suggest-name="${escapeHtml(t.correct.name)}" data-odo-suggest-code="${escapeHtml(t.correct.code || '')}"`;
 
             const dates = t.wrong.entries.map(e => e.dateStr).filter(Boolean)
                 .map(d => d.replace(/\/\d{4}$/, ''));
             const wh = t.wrong.entries[0]?.shortWH || '';
-            const editLinks = t.wrong.entries.map(e =>
+            const editLinks = `<button class="odo-quick-edit-btn" data-odo-keys="${escapeHtml(keysStr)}" data-odo-field="_name_code" ${suggestAttrs} onclick="openOdoEditModalFromBtn(this)" title="Sửa trực tiếp">✏️</button>` + t.wrong.entries.map(e =>
                 `<a href="https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_EMPLOYEE_ID}/edit#gid=${e.gid}&range=C${e.sheetRow}" target="_blank" style="color:var(--primary);text-decoration:underline;font-size:12px;" title="Mở dòng ${e.sheetRow}">Dòng ${e.sheetRow}</a>`
             ).join(', ');
 
             html += `<tr>
                 <td>${i + 1}</td>
-                <td style="color:var(--danger);font-weight:700;">${wrongHighlighted}</td>
-                <td style="color:var(--success);font-weight:700;">${escapeHtml(correctName)}</td>
+                <td class="odo-editable-cell" data-odo-keys="${escapeHtml(keysStr)}" data-odo-field="_name_code" ${suggestAttrs} data-odo-copy="${escapeHtml(wrongName)}" style="color:var(--danger);font-weight:700;">${wrongHighlighted}</td>
+                <td class="odo-editable-cell" data-odo-keys="${escapeHtml(keysStr)}" data-odo-field="_name_code" ${suggestAttrs} data-odo-copy="${escapeHtml(correctName)}" style="color:var(--success);font-weight:700;">${escapeHtml(correctName)}</td>
                 <td style="text-align:center;font-weight:700;color:var(--danger);">${t.wrong.count}</td>
                 <td style="text-align:center;color:var(--success);">${t.correct.count}</td>
-                <td>${escapeHtml(wh)}</td>
-                <td style="font-size:12px;">${dates.join(', ')}</td>
-                <td>${editLinks}</td>
+                <td class="odo-editable-cell" data-odo-keys="${escapeHtml(keysStr)}" data-odo-field="shortWH" data-odo-copy="${escapeHtml(wh)}">${escapeHtml(wh)}</td>
+                <td class="odo-editable-cell" data-odo-keys="${escapeHtml(keysStr)}" data-odo-field="_name_code" ${suggestAttrs} data-odo-copy="${escapeHtml(dates.join(', '))}" style="font-size:12px;">${dates.join(', ')}</td>
+                <td style="white-space:nowrap;">${editLinks}</td>
             </tr>`;
         });
 
@@ -3669,19 +3887,21 @@ function renderTypoWarnings(filtered) {
             const dates = [...new Set(t.entries.map(e => e.dateStr))].filter(Boolean)
                 .map(d => d.replace(/\/\d{4}$/, ''));
             const province = getProvinceFromPlate(t.wrongPlate);
-            const editLinks = t.entries.slice(0, 5).map(e =>
+            const keysStr = t.entries.map(e => getOdoEntryKey(e)).join(',');
+            const cleanSuggestPlate = t.correctPlate && t.correctPlate !== '(không tìm thấy)' ? t.correctPlate : '';
+            const editLinks = `<button class="odo-quick-edit-btn" data-odo-keys="${escapeHtml(keysStr)}" data-odo-field="plate" data-odo-suggest-plate="${escapeHtml(cleanSuggestPlate)}" onclick="openOdoEditModalFromBtn(this)" title="Sửa trực tiếp biển số">✏️</button>` + t.entries.slice(0, 5).map(e =>
                 `<a href="https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_EMPLOYEE_ID}/edit#gid=${e.gid}&range=J${e.sheetRow}" target="_blank" style="color:var(--primary);text-decoration:underline;font-size:12px;">Dòng ${e.sheetRow}</a>`
             ).join(', ') + (t.entries.length > 5 ? ` +${t.entries.length - 5}` : '');
 
             html += `<tr>
                 <td>${i + 1}</td>
-                <td style="color:var(--danger);font-weight:700;">${escapeHtml(formatPlate(t.wrongPlate))}</td>
+                <td class="odo-editable-cell" data-odo-keys="${escapeHtml(keysStr)}" data-odo-field="plate" data-odo-suggest-plate="${escapeHtml(cleanSuggestPlate)}" data-odo-copy="${escapeHtml(formatPlate(t.wrongPlate))}" style="color:var(--danger);font-weight:700;">${escapeHtml(formatPlate(t.wrongPlate))}</td>
                 <td style="font-size:12px;white-space:nowrap;">${escapeHtml(province)}</td>
-                <td style="color:var(--success);font-weight:700;">${escapeHtml(t.correctPlate)}</td>
-                <td style="font-size:12px;">${empNames.map(n => escapeHtml(n)).join(', ')}</td>
+                <td class="odo-editable-cell" data-odo-keys="${escapeHtml(keysStr)}" data-odo-field="plate" data-odo-suggest-plate="${escapeHtml(cleanSuggestPlate)}" data-odo-copy="${escapeHtml(t.correctPlate)}" style="color:var(--success);font-weight:700;">${escapeHtml(t.correctPlate)}</td>
+                <td class="odo-editable-cell" data-odo-keys="${escapeHtml(keysStr)}" data-odo-field="_name_code" data-odo-copy="${escapeHtml(empNames.join(', '))}" style="font-size:12px;">${empNames.map(n => escapeHtml(n)).join(', ')}</td>
                 <td style="text-align:center;font-weight:700;color:var(--danger);">${t.count}</td>
-                <td style="font-size:12px;">${dates.join(', ')}</td>
-                <td>${editLinks}</td>
+                <td class="odo-editable-cell" data-odo-keys="${escapeHtml(keysStr)}" data-odo-field="plate" data-odo-suggest-plate="${escapeHtml(cleanSuggestPlate)}" data-odo-copy="${escapeHtml(dates.join(', '))}" style="font-size:12px;">${dates.join(', ')}</td>
+                <td style="white-space:nowrap;">${editLinks}</td>
             </tr>`;
         });
 
@@ -3705,18 +3925,20 @@ function renderTypoWarnings(filtered) {
             const reportedStr = mm.reported.name + ' ' + mm.reported.code;
             const masterStr = mm.master.name + ' ' + mm.master.code;
             const typeLabel = mm.type === 'name' ? '❌ Sai tên' : '❌ Sai mã NV';
+            const keysStr = mm.reported.entries.map(e => getOdoEntryKey(e)).join(',');
+            const suggestAttrs = `data-odo-suggest-name="${escapeHtml(mm.master.name)}" data-odo-suggest-code="${escapeHtml(mm.master.code || '')}"`;
 
-            const editLinks = mm.reported.entries.slice(0, 5).map(e =>
+            const editLinks = `<button class="odo-quick-edit-btn" data-odo-keys="${escapeHtml(keysStr)}" data-odo-field="_name_code" ${suggestAttrs} onclick="openOdoEditModalFromBtn(this)" title="Sửa trực tiếp theo danh sách chuẩn">✏️</button>` + mm.reported.entries.slice(0, 5).map(e =>
                 `<a href="https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_EMPLOYEE_ID}/edit#gid=${e.gid}&range=C${e.sheetRow}" target="_blank" style="color:var(--primary);text-decoration:underline;font-size:12px;">Dòng ${e.sheetRow}</a>`
             ).join(', ') + (mm.reported.entries.length > 5 ? ` +${mm.reported.entries.length - 5}` : '');
 
             html += `<tr>
                 <td>${i + 1}</td>
-                <td style="color:var(--danger);font-weight:700;">${escapeHtml(reportedStr)}</td>
-                <td style="color:var(--success);font-weight:700;">${escapeHtml(masterStr)}</td>
+                <td class="odo-editable-cell" data-odo-keys="${escapeHtml(keysStr)}" data-odo-field="_name_code" ${suggestAttrs} data-odo-copy="${escapeHtml(reportedStr)}" style="color:var(--danger);font-weight:700;">${escapeHtml(reportedStr)}</td>
+                <td class="odo-editable-cell" data-odo-keys="${escapeHtml(keysStr)}" data-odo-field="_name_code" ${suggestAttrs} data-odo-copy="${escapeHtml(masterStr)}" style="color:var(--success);font-weight:700;">${escapeHtml(masterStr)}</td>
                 <td><span class="badge badge-warning">${typeLabel}</span></td>
                 <td style="text-align:center;font-weight:700;">${mm.reported.count}</td>
-                <td>${editLinks}</td>
+                <td style="white-space:nowrap;">${editLinks}</td>
             </tr>`;
         });
 
@@ -3738,7 +3960,7 @@ function renderTypoWarnings(filtered) {
         document.getElementById('typoCount').textContent = newTotal + ' lỗi';
 
         html += `<h4 style="margin:0 0 8px;color:var(--danger);">⚠️ ODO gõ sai — Km âm (${odoErrors.length} lỗi)</h4>`;
-        html += `<p style="color:var(--text-muted);font-size:12px;margin-bottom:8px;">ODO Về nhỏ hơn ODO Đi → Km âm. Nhân viên gõ sai số ODO, cần sửa lại trên Google Sheet.</p>`;
+        html += `<p style="color:var(--text-muted);font-size:12px;margin-bottom:8px;">ODO Về nhỏ hơn ODO Đi → Km âm. Chuột phải vào ô để Copy / Sửa trực tiếp hoặc mở Google Sheet.</p>`;
         html += `<table style="margin-bottom:24px;"><thead><tr>
             <th style="width:40px;">#</th>
             <th>Ngày</th>
@@ -3754,19 +3976,21 @@ function renderTypoWarnings(filtered) {
 
         odoErrors.forEach((e, i) => {
             const km = parseInt(e.kmEnd) - parseInt(e.kmStart);
-            const editLink = `<a href="https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_EMPLOYEE_ID}/edit#gid=${e.gid}&range=H${e.sheetRow}" target="_blank" style="color:var(--primary);text-decoration:underline;font-size:12px;">Dòng ${e.sheetRow}</a>`;
+            const odoKey = getOdoEntryKey(e);
+            const edAttr = (field, copyVal) => buildOdoCellAttr(e, odoKey, field, copyVal);
+            const editLink = `<button class="odo-quick-edit-btn" data-odo-keys="${escapeHtml(odoKey)}" onclick="openOdoEditModalFromBtn(this)" title="Sửa trực tiếp ODO">✏️</button><a href="https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_EMPLOYEE_ID}/edit#gid=${e.gid}&range=H${e.sheetRow}" target="_blank" style="color:var(--primary);text-decoration:underline;font-size:12px;">Dòng ${e.sheetRow}</a>`;
 
             html += `<tr>
                 <td>${i + 1}</td>
-                <td style="white-space:nowrap;font-weight:700;">${e.dateStr}</td>
-                <td style="font-weight:700;">${escapeHtml(e.name)}</td>
-                <td><span class="badge badge-info">${e.code || '—'}</span></td>
-                <td style="font-family:Calibri, sans-serif;">${escapeHtml(formatPlate(e.plate) || '-')}</td>
-                <td>${escapeHtml(e.shortWH)}</td>
-                <td style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgStart && e.imgStart.startsWith('http')) ? `<a href="${e.imgStart}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO đi">${escapeHtml(String(e.kmStart))}</a>` : escapeHtml(String(e.kmStart))}</td>
-                <td style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgEnd && e.imgEnd.startsWith('http')) ? `<a href="${e.imgEnd}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO về">${escapeHtml(String(e.kmEnd))}</a>` : escapeHtml(String(e.kmEnd))}</td>
-                <td style="font-weight:700;color:var(--danger);">⚠️ ${km.toLocaleString()}</td>
-                <td>${editLink}</td>
+                <td ${edAttr('dateStr', e.dateStr)} style="white-space:nowrap;font-weight:700;">${escapeHtml(e.dateStr)}</td>
+                <td ${edAttr('name', e.name)} style="font-weight:700;">${escapeHtml(e.name)}</td>
+                <td ${edAttr('code', e.code || '')}><span class="badge badge-info">${escapeHtml(e.code) || '—'}</span></td>
+                <td ${edAttr('plate', formatPlate(e.plate) || '')} style="font-family:Calibri, sans-serif;">${escapeHtml(formatPlate(e.plate) || '-')}</td>
+                <td ${edAttr('shortWH', e.shortWH || '')}>${escapeHtml(e.shortWH)}</td>
+                <td ${edAttr('kmStart', String(e.kmStart || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgStart && e.imgStart.startsWith('http')) ? `<a href="${e.imgStart}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO đi (Chuột phải để Copy/Sửa)">${escapeHtml(String(e.kmStart))}</a>` : escapeHtml(String(e.kmStart))}</td>
+                <td ${edAttr('kmEnd', String(e.kmEnd || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgEnd && e.imgEnd.startsWith('http')) ? `<a href="${e.imgEnd}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO về (Chuột phải để Copy/Sửa)">${escapeHtml(String(e.kmEnd))}</a>` : escapeHtml(String(e.kmEnd))}</td>
+                <td ${edAttr('_row_km', String(km))} style="font-weight:700;color:var(--danger);">⚠️ ${km.toLocaleString()}</td>
+                <td style="white-space:nowrap;">${editLink}</td>
             </tr>`;
         });
 
@@ -7315,6 +7539,793 @@ function showAccessLogs() {
     modal.style.display = 'flex';
 }
 
+// ==================== CHUỘT PHẢI COPY & SỬA TRỰC TIẾP BÁO CÁO ODO ====================
+const ODO_FIELD_LABELS = {
+    dateStr: 'Ngày chạy (DD/MM/YYYY)',
+    name: 'Họ và tên NV',
+    code: 'Mã nhân viên',
+    plate: 'Biển số xe',
+    supplier: 'Nhà cung cấp (NCC)',
+    shortWH: 'Kho quản lý',
+    hourStart: 'Giờ đi (VD: 07:30)',
+    hourEnd: 'Giờ về (VD: 18:30)',
+    kmStart: 'ODO Đi (Km bắt đầu)',
+    kmEnd: 'ODO Về (Km kết thúc)',
+    _row_km: 'ODO Đi & Về',
+    _name_code: 'Họ tên & Mã NV'
+};
+
+function getOdoEntryKey(e) {
+    if (!e) return '';
+    if (!e._odoKey) {
+        e._odoKey = `${e.gid || '0'}_${e.sheetRow || e.id || ''}`;
+    }
+    return e._odoKey;
+}
+
+function getStoredOdoEdits() {
+    try {
+        return JSON.parse(localStorage.getItem('GHN_ODO_EDITS') || '{}') || {};
+    } catch (err) {
+        return {};
+    }
+}
+
+function mergeOdoEditsObjects(localMap, cloudMap) {
+    const result = { ...(localMap || {}) };
+    if (!cloudMap || typeof cloudMap !== 'object') return result;
+    for (const [k, cEntry] of Object.entries(cloudMap)) {
+        if (!cEntry || typeof cEntry !== 'object') continue;
+        const lEntry = result[k];
+        const cTime = Number(cEntry.updatedAt || 0);
+        const lTime = lEntry ? Number(lEntry.updatedAt || 0) : -1;
+        if (!lEntry || cTime >= lTime) {
+            result[k] = cEntry;
+        }
+    }
+    return result;
+}
+
+function buildOdoCellAttr(e, odoKey, field, copyVal) {
+    const editsMap = window.__cachedOdoEditsMap || getStoredOdoEdits();
+    const rec = editsMap[odoKey];
+    const checkField = field === '_row_km' ? null : field;
+    let isEdited = false;
+    let tip = 'Chuột phải: Copy / Sửa trực tiếp';
+    if (rec && !rec._deleted && rec.fields) {
+        if (checkField && rec.fields[checkField] !== undefined) {
+            isEdited = true;
+            const origVal = e._rawSnapshot && e._rawSnapshot[checkField] !== undefined ? e._rawSnapshot[checkField] : '';
+            tip = `✏️ Đã sửa bởi ${rec.updatedBy || 'Quản lý'} (Gốc: ${origVal || 'trống'}) — Chuột phải để Copy/Sửa`;
+        } else if (field === '_row_km' && (rec.fields.kmStart !== undefined || rec.fields.kmEnd !== undefined)) {
+            isEdited = true;
+            tip = `✏️ ODO đã được chỉnh sửa bởi ${rec.updatedBy || 'Quản lý'} — Chuột phải để Copy/Sửa`;
+        }
+    }
+    const cls = isEdited ? 'odo-editable-cell odo-cell-edited' : 'odo-editable-cell';
+    return `class="${cls}" data-odo-keys="${escapeHtml(odoKey)}" data-odo-field="${escapeHtml(field)}" data-odo-copy="${escapeHtml(copyVal ?? '')}" title="${escapeHtml(tip)}"`;
+}
+
+function normalizeOdoFieldValue(field, rawVal) {
+    const str = String(rawVal ?? '').trim();
+    switch (field) {
+        case 'dateStr': {
+            if (!str) return '';
+            const normDate = typeof normalizeToDDMMYYYY === 'function' ? normalizeToDDMMYYYY(str) : str;
+            const m = normDate.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+            if (m) return String(m[1]).padStart(2, '0') + '/' + String(m[2]).padStart(2, '0') + '/' + m[3];
+            return normDate;
+        }
+        case 'name': {
+            if (!str) return '';
+            const upper = str.normalize('NFC').toUpperCase();
+            return typeof normalizeTone === 'function' ? normalizeTone(upper) : upper;
+        }
+        case 'code':
+            return str.replace(/\s+/g, '');
+        case 'plate':
+            return typeof formatPlate === 'function' ? formatPlate(str) : str.toUpperCase();
+        case 'supplier':
+            return str ? (typeof normalizeSupplierName === 'function' ? normalizeSupplierName(str) : str) : '';
+        case 'shortWH':
+            return str;
+        case 'hourStart':
+        case 'hourEnd':
+            return str;
+        case 'kmStart':
+        case 'kmEnd':
+            return str.replace(/[,\.\s]/g, '');
+        default:
+            return str;
+    }
+}
+
+function applyOdoFieldsToEntry(entry, fieldsObj) {
+    if (!entry || !fieldsObj) return;
+    if (!entry._rawSnapshot) {
+        entry._rawSnapshot = {
+            dateStr: entry.dateStr || '',
+            name: entry.name || '',
+            code: entry.code || '',
+            plate: typeof formatPlate === 'function' ? formatPlate(entry.plate || '') : (entry.plate || ''),
+            supplier: entry.supplier || '',
+            shortWH: entry.shortWH || '',
+            hourStart: entry.hourStart || '',
+            hourEnd: entry.hourEnd || '',
+            kmStart: String(entry.kmStart ?? ''),
+            kmEnd: String(entry.kmEnd ?? '')
+        };
+    }
+    const editableKeys = ['dateStr', 'name', 'code', 'plate', 'supplier', 'shortWH', 'hourStart', 'hourEnd', 'kmStart', 'kmEnd'];
+    editableKeys.forEach(f => {
+        if (fieldsObj[f] !== undefined) {
+            entry[f] = normalizeOdoFieldValue(f, fieldsObj[f]);
+        }
+    });
+    if (entry.dateStr) {
+        const dp = String(entry.dateStr).match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        if (dp) {
+            entry.dateObj = new Date(parseInt(dp[3], 10), parseInt(dp[2], 10) - 1, parseInt(dp[1], 10));
+        }
+    }
+    if (fieldsObj.shortWH !== undefined && entry.shortWH) {
+        entry.warehouse = 'Kho Giao Hàng Nặng ' + entry.shortWH;
+    }
+    const normPlate = entry.plate ? String(entry.plate).toUpperCase().replace(/[\s\-\.]/g, '') : '';
+    entry.jsMatchKey = entry.dateStr && normPlate ? `${entry.dateStr}_${normPlate}` : '';
+    entry.fullName = entry.name + (entry.code ? ' ' + entry.code : '');
+}
+
+function applyAllOdoEdits() {
+    const editsMap = getStoredOdoEdits();
+    window.__cachedOdoEditsMap = editsMap;
+    if (!employeeData || !employeeData.length) return;
+    employeeData.forEach(entry => {
+        const key = getOdoEntryKey(entry);
+        if (!entry._rawSnapshot) {
+            entry._rawSnapshot = {
+                dateStr: entry.dateStr || '',
+                name: entry.name || '',
+                code: entry.code || '',
+                plate: typeof formatPlate === 'function' ? formatPlate(entry.plate || '') : (entry.plate || ''),
+                supplier: entry.supplier || '',
+                shortWH: entry.shortWH || '',
+                hourStart: entry.hourStart || '',
+                hourEnd: entry.hourEnd || '',
+                kmStart: String(entry.kmStart ?? ''),
+                kmEnd: String(entry.kmEnd ?? '')
+            };
+        }
+        const rec = editsMap[key];
+        if (rec && !rec._deleted && rec.fields) {
+            // Reset to snapshot first then overlay active fields so partial reverts work cleanly
+            applyOdoFieldsToEntry(entry, entry._rawSnapshot);
+            applyOdoFieldsToEntry(entry, rec.fields);
+        } else if (rec && rec._deleted && entry._rawSnapshot) {
+            applyOdoFieldsToEntry(entry, entry._rawSnapshot);
+        }
+    });
+}
+
+function refreshAllViewsAfterOdoEdit() {
+    const scrollContainers = ['dailyTableContainer', 'fraudTableContainer', 'typoTableContainer'];
+    const savedScrolls = {};
+    scrollContainers.forEach(cid => {
+        const el = document.getElementById(cid);
+        if (el) savedScrolls[cid] = el.scrollTop;
+    });
+
+    allEmployeeNames.clear();
+    employeeData.forEach(e => {
+        if (e.name) allEmployeeNames.add(e.name + (e.code ? ' ' + e.code : ''));
+    });
+
+    try {
+        localStorage.setItem('GHN_DASHBOARD_CACHE_V2', JSON.stringify({
+            time: Date.now(),
+            employeeData: employeeData.map(e => ({ ...e, dateObj: null })),
+            supplierData: (supplierData || []).map(s => ({ ...s, dateObj: null })),
+            masterList: masterList || []
+        }));
+    } catch (err) {}
+
+    if (typeof updateFilters === 'function') updateFilters();
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof rematchNccTrips === 'function') rematchNccTrips();
+    if (typeof renderNccTrip === 'function' && typeof isNccTripLoaded !== 'undefined' && isNccTripLoaded) renderNccTrip(true);
+    if (typeof renderLastmile === 'function' && typeof isLastmileLoaded !== 'undefined' && isLastmileLoaded) renderLastmile(true);
+    if (typeof renderRecon3Way === 'function' && typeof isNccTripLoaded !== 'undefined' && isNccTripLoaded) renderRecon3Way();
+
+    scrollContainers.forEach(cid => {
+        const el = document.getElementById(cid);
+        if (el && savedScrolls[cid] !== undefined) el.scrollTop = savedScrolls[cid];
+    });
+}
+
+function commitOdoEdits(odoKeys, newFieldsPatch, actionDesc = '') {
+    const keys = (Array.isArray(odoKeys) ? odoKeys : String(odoKeys || '').split(',')).map(k => k.trim()).filter(Boolean);
+    if (!keys.length) return;
+
+    const editsMap = getStoredOdoEdits();
+    const actor = (typeof currentUser !== 'undefined' && currentUser && currentUser.name) ? currentUser.name : 'Quản lý';
+    const nowTs = Date.now();
+    let updatedCount = 0;
+
+    keys.forEach(k => {
+        const entry = employeeData.find(e => getOdoEntryKey(e) === k);
+        if (!entry) return;
+        if (!entry._rawSnapshot) {
+            applyOdoFieldsToEntry(entry, {}); // Initializes _rawSnapshot
+        }
+        const prevFields = (editsMap[k] && !editsMap[k]._deleted && editsMap[k].fields) ? { ...editsMap[k].fields } : {};
+        Object.entries(newFieldsPatch).forEach(([f, val]) => {
+            if (val === undefined) return;
+            const normVal = normalizeOdoFieldValue(f, val);
+            const rawVal = entry._rawSnapshot && entry._rawSnapshot[f] !== undefined ? normalizeOdoFieldValue(f, entry._rawSnapshot[f]) : '';
+            if (normVal === rawVal) {
+                delete prevFields[f];
+            } else {
+                prevFields[f] = normVal;
+            }
+        });
+
+        if (Object.keys(prevFields).length === 0) {
+            editsMap[k] = { _deleted: true, fields: {}, updatedAt: nowTs, updatedBy: actor };
+            applyOdoFieldsToEntry(entry, entry._rawSnapshot);
+        } else {
+            editsMap[k] = { fields: prevFields, updatedAt: nowTs, updatedBy: actor };
+            applyOdoFieldsToEntry(entry, entry._rawSnapshot);
+            applyOdoFieldsToEntry(entry, prevFields);
+        }
+        updatedCount++;
+    });
+
+    window.__cachedOdoEditsMap = editsMap;
+    localStorage.setItem('GHN_ODO_EDITS', JSON.stringify(editsMap));
+
+    try {
+        const logs = JSON.parse(localStorage.getItem('GHN_ACTION_LOGS') || '{}');
+        if (!logs['__ODO_EDITS__']) logs['__ODO_EDITS__'] = [];
+        logs['__ODO_EDITS__'].unshift({
+            time: new Date().toLocaleString('vi-VN'),
+            user: actor,
+            action: 'Sửa ODO',
+            details: actionDesc || `Cập nhật ${updatedCount} bản ghi (${keys.slice(0, 3).join(', ')})`
+        });
+        if (logs['__ODO_EDITS__'].length > 100) logs['__ODO_EDITS__'] = logs['__ODO_EDITS__'].slice(0, 100);
+        localStorage.setItem('GHN_ACTION_LOGS', JSON.stringify(logs));
+        if (typeof syncToCloud === 'function') {
+            syncToCloud('__ODO_EDITS__', JSON.stringify(editsMap), undefined, logs['__ODO_EDITS__']);
+        }
+    } catch (err) {
+        console.error('Lỗi lưu log sửa ODO:', err);
+    }
+
+    refreshAllViewsAfterOdoEdit();
+    showToast('✅', `Đã cập nhật & đồng bộ ${updatedCount} bản ghi trên cả 3 tab!`);
+}
+
+function revertOdoEdits(odoKeys) {
+    const keys = (Array.isArray(odoKeys) ? odoKeys : String(odoKeys || '').split(',')).map(k => k.trim()).filter(Boolean);
+    if (!keys.length) return;
+
+    const editsMap = getStoredOdoEdits();
+    const actor = (typeof currentUser !== 'undefined' && currentUser && currentUser.name) ? currentUser.name : 'Quản lý';
+    const nowTs = Date.now();
+    let count = 0;
+
+    keys.forEach(k => {
+        const entry = employeeData.find(e => getOdoEntryKey(e) === k);
+        editsMap[k] = { _deleted: true, fields: {}, updatedAt: nowTs, updatedBy: actor };
+        if (entry && entry._rawSnapshot) {
+            applyOdoFieldsToEntry(entry, entry._rawSnapshot);
+            count++;
+        }
+    });
+
+    window.__cachedOdoEditsMap = editsMap;
+    localStorage.setItem('GHN_ODO_EDITS', JSON.stringify(editsMap));
+    try {
+        const logs = JSON.parse(localStorage.getItem('GHN_ACTION_LOGS') || '{}');
+        if (!logs['__ODO_EDITS__']) logs['__ODO_EDITS__'] = [];
+        logs['__ODO_EDITS__'].unshift({
+            time: new Date().toLocaleString('vi-VN'),
+            user: actor,
+            action: 'Khôi phục ODO gốc',
+            details: `Khôi phục ${count} bản ghi (${keys.slice(0, 3).join(', ')})`
+        });
+        localStorage.setItem('GHN_ACTION_LOGS', JSON.stringify(logs));
+        if (typeof syncToCloud === 'function') {
+            syncToCloud('__ODO_EDITS__', JSON.stringify(editsMap), undefined, logs['__ODO_EDITS__']);
+        }
+    } catch (err) {}
+
+    refreshAllViewsAfterOdoEdit();
+    showToast('↩️', `Đã khôi phục dữ liệu gốc cho ${count} bản ghi!`);
+}
+
+async function copyTextSafe(text) {
+    const clean = String(text ?? '').trim();
+    if (!clean) {
+        showToast('⚠️', 'Ô này đang trống, không có nội dung để copy.');
+        return;
+    }
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(clean);
+        } else {
+            throw new Error('Fallback copy');
+        }
+    } catch (err) {
+        const ta = document.createElement('textarea');
+        ta.value = clean;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+    }
+    const preview = clean.length > 40 ? clean.slice(0, 40) + '…' : clean;
+    showToast('📋', `Đã copy: ${preview}`);
+}
+
+let _odoCtxState = null;
+
+function ensureOdoEditUiElements() {
+    if (!document.getElementById('odoContextMenu')) {
+        const menu = document.createElement('div');
+        menu.id = 'odoContextMenu';
+        menu.innerHTML = `
+            <div class="odo-ctx-header" id="odoCtxTitle">Thao tác</div>
+            <button type="button" class="odo-ctx-item" id="odoCtxCopyBtn">📋 Copy nội dung</button>
+            <button type="button" class="odo-ctx-item" id="odoCtxEditCellBtn">✏️ Sửa trực tiếp</button>
+            <button type="button" class="odo-ctx-item" id="odoCtxEditRowBtn">📝 Sửa toàn bộ dòng</button>
+            <button type="button" class="odo-ctx-item danger" id="odoCtxRevertBtn" style="display:none;">↩️ Khôi phục dữ liệu gốc</button>
+        `;
+        document.body.appendChild(menu);
+
+        document.getElementById('odoCtxCopyBtn').addEventListener('click', () => {
+            const st = _odoCtxState;
+            hideOdoContextMenu();
+            if (st) copyTextSafe(st.copyText);
+        });
+
+        document.getElementById('odoCtxEditCellBtn').addEventListener('click', () => {
+            const st = _odoCtxState;
+            hideOdoContextMenu();
+            if (!st) return;
+            if (st.keys.length === 1 && st.field && !st.field.startsWith('_') && !st.readonly) {
+                startInlineOdoCellEdit(st.td, st.keys[0], st.field);
+            } else {
+                openOdoEditModal(st.keys, st.field, st.suggestions);
+            }
+        });
+
+        document.getElementById('odoCtxEditRowBtn').addEventListener('click', () => {
+            const st = _odoCtxState;
+            hideOdoContextMenu();
+            if (st) openOdoEditModal(st.keys, null, st.suggestions);
+        });
+
+        document.getElementById('odoCtxRevertBtn').addEventListener('click', () => {
+            const st = _odoCtxState;
+            hideOdoContextMenu();
+            if (st) revertOdoEdits(st.keys);
+        });
+    }
+
+    if (!document.getElementById('odoEditModal')) {
+        const modal = document.createElement('div');
+        modal.id = 'odoEditModal';
+        modal.innerHTML = `
+            <div class="odo-modal-card" onclick="event.stopPropagation()">
+                <div style="padding:14px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <div style="font-size:15px; font-weight:800; color:var(--text-primary);" id="odoModalTitle">✏️ Chỉnh sửa báo cáo ODO</div>
+                        <div style="font-size:12px; color:var(--text-muted); margin-top:2px;" id="odoModalSub">Đồng bộ tức thì trên Bảng ODO, Cảnh báo gian lận & Cảnh báo gõ sai</div>
+                    </div>
+                    <button type="button" onclick="closeOdoEditModal()" style="background:none;border:none;color:var(--text-muted);font-size:20px;cursor:pointer;line-height:1;">✖</button>
+                </div>
+                <div id="odoModalSuggestBar" style="display:none; margin:12px 20px 0; padding:8px 12px; border-radius:8px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35); align-items:center; justify-content:space-between; gap:10px;">
+                    <span id="odoModalSuggestText" style="font-size:12px; color:var(--success); font-weight:700;"></span>
+                    <button type="button" id="odoModalApplySuggestBtn" class="btn btn-primary" style="padding:4px 10px; font-size:12px; white-space:nowrap;">✨ Áp dụng chuẩn</button>
+                </div>
+                <form id="odoEditForm" onsubmit="submitOdoEditModal(event)">
+                    <div class="odo-modal-grid" id="odoModalFields">
+                        <div class="odo-field-group" data-group="dateStr">
+                            <label>Ngày chạy</label>
+                            <input type="text" id="odoInp_dateStr" placeholder="DD/MM/YYYY">
+                        </div>
+                        <div class="odo-field-group" data-group="shortWH">
+                            <label>Kho quản lý</label>
+                            <select id="odoInp_shortWH">
+                                <option value="Hải Dương">Hải Dương</option>
+                                <option value="Hải Phòng">Hải Phòng</option>
+                                <option value="Hưng Yên">Hưng Yên</option>
+                                <option value="Thái Bình">Thái Bình</option>
+                            </select>
+                        </div>
+                        <div class="odo-field-group" data-group="name">
+                            <label>Họ và tên NV</label>
+                            <input type="text" id="odoInp_name" placeholder="VD: NGUYỄN VĂN A">
+                        </div>
+                        <div class="odo-field-group" data-group="code">
+                            <label>Mã nhân viên</label>
+                            <input type="text" id="odoInp_code" placeholder="VD: 3184270">
+                        </div>
+                        <div class="odo-field-group" data-group="plate">
+                            <label>Biển số xe</label>
+                            <input type="text" id="odoInp_plate" placeholder="VD: 34H-04432">
+                        </div>
+                        <div class="odo-field-group" data-group="supplier">
+                            <label>Nhà cung cấp (NCC)</label>
+                            <input type="text" id="odoInp_supplier" placeholder="VD: Đạo Trường An">
+                        </div>
+                        <div class="odo-field-group" data-group="hourStart">
+                            <label>Giờ đi</label>
+                            <input type="text" id="odoInp_hourStart" placeholder="VD: 07:30">
+                        </div>
+                        <div class="odo-field-group" data-group="hourEnd">
+                            <label>Giờ về</label>
+                            <input type="text" id="odoInp_hourEnd" placeholder="VD: 17:30">
+                        </div>
+                        <div class="odo-field-group" data-group="kmStart">
+                            <label>ODO Đi (Km bắt đầu)</label>
+                            <input type="text" id="odoInp_kmStart" placeholder="VD: 208502">
+                        </div>
+                        <div class="odo-field-group" data-group="kmEnd">
+                            <label>ODO Về (Km kết thúc)</label>
+                            <input type="text" id="odoInp_kmEnd" placeholder="VD: 208618">
+                        </div>
+                    </div>
+                    <div style="padding:12px 20px 16px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <button type="button" id="odoModalRevertBtn" onclick="revertFromOdoModal()" style="display:none; background:rgba(239,68,68,0.12); color:#ef4444; border:1px solid rgba(239,68,68,0.3); padding:7px 12px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;">↩️ Khôi phục gốc</button>
+                        <div style="display:flex; gap:8px; margin-left:auto;">
+                            <button type="button" onclick="closeOdoEditModal()" class="btn btn-outline" style="padding:7px 14px; font-size:13px;">Hủy</button>
+                            <button type="submit" class="btn btn-primary" style="padding:7px 16px; font-size:13px;">💾 Lưu & Đồng bộ</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        `;
+        modal.addEventListener('click', closeOdoEditModal);
+        document.body.appendChild(modal);
+    }
+}
+
+function hideOdoContextMenu() {
+    const menu = document.getElementById('odoContextMenu');
+    if (menu) menu.style.display = 'none';
+    document.querySelectorAll('td.odo-ctx-active').forEach(el => el.classList.remove('odo-ctx-active'));
+    _odoCtxState = null;
+}
+
+function startInlineOdoCellEdit(td, odoKey, field) {
+    if (!td || !odoKey || !field) return;
+    const entry = employeeData.find(e => getOdoEntryKey(e) === odoKey);
+    if (!entry) return;
+    if (td.querySelector('.odo-inline-wrap')) return;
+
+    const currentVal = field === 'plate'
+        ? (typeof formatPlate === 'function' ? formatPlate(entry.plate || '') : (entry.plate || ''))
+        : String(entry[field] ?? '');
+
+    td.innerHTML = '';
+    const wrap = document.createElement('div');
+    wrap.className = 'odo-inline-wrap';
+    wrap.addEventListener('click', ev => ev.stopPropagation());
+    wrap.addEventListener('contextmenu', ev => ev.stopPropagation());
+
+    let inputEl;
+    if (field === 'shortWH') {
+        inputEl = document.createElement('select');
+        inputEl.className = 'odo-inline-input';
+        ['Hải Dương', 'Hải Phòng', 'Hưng Yên', 'Thái Bình'].forEach(wh => {
+            const opt = document.createElement('option');
+            opt.value = wh;
+            opt.textContent = wh;
+            if (wh === currentVal) opt.selected = true;
+            inputEl.appendChild(opt);
+        });
+    } else {
+        inputEl = document.createElement('input');
+        inputEl.type = 'text';
+        inputEl.className = 'odo-inline-input';
+        inputEl.value = currentVal;
+    }
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'odo-inline-btn';
+    saveBtn.style.background = 'var(--accent)';
+    saveBtn.style.color = '#fff';
+    saveBtn.textContent = '✔';
+    saveBtn.title = 'Lưu (Enter)';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'odo-inline-btn';
+    cancelBtn.style.background = 'rgba(239,68,68,0.2)';
+    cancelBtn.style.color = '#ef4444';
+    cancelBtn.textContent = '✖';
+    cancelBtn.title = 'Hủy (Esc)';
+
+    let finished = false;
+    const finishSave = () => {
+        if (finished) return;
+        finished = true;
+        const newVal = inputEl.value;
+        if (normalizeOdoFieldValue(field, newVal) === normalizeOdoFieldValue(field, currentVal)) {
+            refreshAllViewsAfterOdoEdit();
+            return;
+        }
+        commitOdoEdits([odoKey], { [field]: newVal }, `${entry.name} (${entry.dateStr}): ${ODO_FIELD_LABELS[field] || field} → "${newVal}"`);
+    };
+    const finishCancel = () => {
+        if (finished) return;
+        finished = true;
+        refreshAllViewsAfterOdoEdit();
+    };
+
+    saveBtn.addEventListener('mousedown', ev => { ev.preventDefault(); finishSave(); });
+    cancelBtn.addEventListener('mousedown', ev => { ev.preventDefault(); finishCancel(); });
+    if (field === 'shortWH') {
+        inputEl.addEventListener('change', finishSave);
+    }
+    inputEl.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter') {
+            ev.preventDefault();
+            finishSave();
+        } else if (ev.key === 'Escape') {
+            ev.preventDefault();
+            finishCancel();
+        }
+    });
+    inputEl.addEventListener('blur', () => {
+        setTimeout(() => {
+            if (!finished) finishSave();
+        }, 120);
+    });
+
+    wrap.appendChild(inputEl);
+    wrap.appendChild(saveBtn);
+    wrap.appendChild(cancelBtn);
+    td.appendChild(wrap);
+    inputEl.focus();
+    if (inputEl.select) inputEl.select();
+}
+
+let _odoModalState = null;
+
+window.openOdoEditModalFromBtn = function(btn) {
+    if (!btn) return;
+    const keys = (btn.getAttribute('data-odo-keys') || '').split(',').map(s => s.trim()).filter(Boolean);
+    const field = btn.getAttribute('data-odo-field') || null;
+    const suggestions = {
+        name: btn.getAttribute('data-odo-suggest-name') || '',
+        code: btn.getAttribute('data-odo-suggest-code') || '',
+        plate: btn.getAttribute('data-odo-suggest-plate') || ''
+    };
+    openOdoEditModal(keys, field, suggestions);
+};
+
+window.openOdoEditModal = function(odoKeys, focusField = null, suggestions = null) {
+    ensureOdoEditUiElements();
+    const keys = (Array.isArray(odoKeys) ? odoKeys : String(odoKeys || '').split(',')).map(k => k.trim()).filter(Boolean);
+    const entries = keys.map(k => employeeData.find(e => getOdoEntryKey(e) === k)).filter(Boolean);
+    if (!entries.length) {
+        showToast('⚠️', 'Không tìm thấy bản ghi ODO tương ứng.');
+        return;
+    }
+
+    const isBulk = entries.length > 1;
+    const first = entries[0];
+    let bulkMode = null; // '_name_code' | 'plate' | 'shortWH'
+    if (isBulk) {
+        if (focusField === 'plate') bulkMode = 'plate';
+        else if (focusField === 'shortWH') bulkMode = 'shortWH';
+        else bulkMode = '_name_code';
+    }
+
+    _odoModalState = { keys, isBulk, bulkMode };
+
+    const modal = document.getElementById('odoEditModal');
+    const titleEl = document.getElementById('odoModalTitle');
+    const subEl = document.getElementById('odoModalSub');
+    titleEl.textContent = isBulk
+        ? `✏️ Sửa hàng loạt (${entries.length} bản ghi đang chọn)`
+        : `✏️ Chỉnh sửa ODO — ${first.name} (${first.dateStr})`;
+    subEl.textContent = isBulk
+        ? `Áp dụng đồng thời cho ${entries.length} dòng báo cáo và đồng bộ cả 3 tab`
+        : `Dòng ${first.sheetRow} · Kho ${first.shortWH} · Tự động đồng bộ cả 3 tab`;
+
+    const allFields = ['dateStr', 'shortWH', 'name', 'code', 'plate', 'supplier', 'hourStart', 'hourEnd', 'kmStart', 'kmEnd'];
+    allFields.forEach(f => {
+        const grp = modal.querySelector(`[data-group="${f}"]`);
+        const inp = document.getElementById('odoInp_' + f);
+        if (!grp || !inp) return;
+
+        let visible = true;
+        if (isBulk) {
+            if (bulkMode === '_name_code') visible = (f === 'name' || f === 'code');
+            else if (bulkMode === 'plate') visible = (f === 'plate');
+            else if (bulkMode === 'shortWH') visible = (f === 'shortWH');
+        }
+        grp.style.display = visible ? 'flex' : 'none';
+        inp.value = f === 'plate'
+            ? (typeof formatPlate === 'function' ? formatPlate(first.plate || '') : (first.plate || ''))
+            : String(first[f] ?? '');
+    });
+
+    // Hiển thị thanh gợi ý chuẩn (nếu có từ tab Cảnh báo gõ sai)
+    const suggestBar = document.getElementById('odoModalSuggestBar');
+    const suggestText = document.getElementById('odoModalSuggestText');
+    const suggestBtn = document.getElementById('odoModalApplySuggestBtn');
+    if (suggestions && (suggestions.name || suggestions.code || suggestions.plate)) {
+        let labelParts = [];
+        if (suggestions.name || suggestions.code) labelParts.push(`${suggestions.name || ''} ${suggestions.code || ''}`.trim());
+        if (suggestions.plate) labelParts.push(`Biển số: ${suggestions.plate}`);
+        suggestText.textContent = `💡 Gợi ý chuẩn: ${labelParts.join(' · ')}`;
+        suggestBar.style.display = 'flex';
+        suggestBtn.onclick = () => {
+            if (suggestions.name) document.getElementById('odoInp_name').value = suggestions.name;
+            if (suggestions.code) document.getElementById('odoInp_code').value = suggestions.code;
+            if (suggestions.plate) document.getElementById('odoInp_plate').value = suggestions.plate;
+        };
+    } else {
+        suggestBar.style.display = 'none';
+    }
+
+    // Hiển thị nút Khôi phục gốc nếu có chỉnh sửa trước đó
+    const editsMap = getStoredOdoEdits();
+    const hasAnyEdited = keys.some(k => editsMap[k] && !editsMap[k]._deleted && editsMap[k].fields && Object.keys(editsMap[k].fields).length > 0);
+    document.getElementById('odoModalRevertBtn').style.display = hasAnyEdited ? 'inline-block' : 'none';
+
+    modal.style.display = 'flex';
+
+    // Focus vào đúng ô cần sửa
+    let targetFocus = focusField;
+    if (targetFocus === '_row_km') targetFocus = 'kmEnd';
+    if (targetFocus === '_name_code') targetFocus = 'name';
+    if (!targetFocus || isBulk) {
+        if (bulkMode === 'plate') targetFocus = 'plate';
+        else if (bulkMode === 'shortWH') targetFocus = 'shortWH';
+        else if (isBulk) targetFocus = 'name';
+        else targetFocus = 'name';
+    }
+    const focusInp = document.getElementById('odoInp_' + targetFocus);
+    if (focusInp) {
+        setTimeout(() => {
+            focusInp.focus();
+            if (focusInp.select) focusInp.select();
+        }, 30);
+    }
+};
+
+window.closeOdoEditModal = function() {
+    const modal = document.getElementById('odoEditModal');
+    if (modal) modal.style.display = 'none';
+    _odoModalState = null;
+};
+
+window.revertFromOdoModal = function() {
+    if (!_odoModalState) return;
+    const keys = _odoModalState.keys;
+    closeOdoEditModal();
+    revertOdoEdits(keys);
+};
+
+window.submitOdoEditModal = function(ev) {
+    if (ev) ev.preventDefault();
+    if (!_odoModalState) return;
+    const { keys, isBulk, bulkMode } = _odoModalState;
+    const patch = {};
+
+    if (isBulk) {
+        if (bulkMode === '_name_code') {
+            patch.name = document.getElementById('odoInp_name').value;
+            patch.code = document.getElementById('odoInp_code').value;
+        } else if (bulkMode === 'plate') {
+            patch.plate = document.getElementById('odoInp_plate').value;
+        } else if (bulkMode === 'shortWH') {
+            patch.shortWH = document.getElementById('odoInp_shortWH').value;
+        }
+    } else {
+        ['dateStr', 'shortWH', 'name', 'code', 'plate', 'supplier', 'hourStart', 'hourEnd', 'kmStart', 'kmEnd'].forEach(f => {
+            const el = document.getElementById('odoInp_' + f);
+            if (el) patch[f] = el.value;
+        });
+    }
+
+    closeOdoEditModal();
+    commitOdoEdits(keys, patch);
+};
+
+// Gắn sự kiện chuột phải (contextmenu) cho cả 3 tab: Bảng ODO, Cảnh báo gian lận, Cảnh báo gõ sai
+document.addEventListener('DOMContentLoaded', () => {
+    ensureOdoEditUiElements();
+
+    const targetContainerIds = ['dailyTableContainer', 'fraudTableContainer', 'typoTableContainer'];
+    targetContainerIds.forEach(cid => {
+        const container = document.getElementById(cid);
+        if (!container) return;
+        container.addEventListener('contextmenu', (ev) => {
+            const td = ev.target.closest('td[data-odo-keys]');
+            if (!td) return;
+            ev.preventDefault();
+            hideOdoContextMenu();
+
+            td.classList.add('odo-ctx-active');
+            const keys = (td.getAttribute('data-odo-keys') || '').split(',').map(s => s.trim()).filter(Boolean);
+            const field = td.getAttribute('data-odo-field') || '';
+            const readonly = td.getAttribute('data-odo-readonly') === '1';
+            const copyAttr = td.getAttribute('data-odo-copy');
+            const copyText = (copyAttr !== null && copyAttr !== '') ? copyAttr : td.textContent.trim();
+            const suggestions = {
+                name: td.getAttribute('data-odo-suggest-name') || '',
+                code: td.getAttribute('data-odo-suggest-code') || '',
+                plate: td.getAttribute('data-odo-suggest-plate') || ''
+            };
+
+            _odoCtxState = { td, keys, field, readonly, copyText, suggestions };
+
+            const menu = document.getElementById('odoContextMenu');
+            const titleEl = document.getElementById('odoCtxTitle');
+            const editCellBtn = document.getElementById('odoCtxEditCellBtn');
+            const editRowBtn = document.getElementById('odoCtxEditRowBtn');
+            const revertBtn = document.getElementById('odoCtxRevertBtn');
+
+            const fieldLabel = ODO_FIELD_LABELS[field] || 'Dòng báo cáo';
+            titleEl.textContent = keys.length > 1
+                ? `${fieldLabel} (${keys.length} dòng)`
+                : fieldLabel;
+
+            if (readonly) {
+                editCellBtn.style.display = 'none';
+                editRowBtn.style.display = keys.length === 1 ? 'flex' : 'none';
+            } else if (keys.length > 1) {
+                editCellBtn.textContent = `✏️ Sửa (${keys.length} dòng)`;
+                editCellBtn.style.display = 'flex';
+                editRowBtn.style.display = 'none';
+            } else {
+                editCellBtn.textContent = field && !field.startsWith('_')
+                    ? `✏️ Sửa ${ODO_FIELD_LABELS[field] ? ODO_FIELD_LABELS[field].split('(')[0].trim() : 'ô này'}`
+                    : '✏️ Sửa trực tiếp';
+                editCellBtn.style.display = 'flex';
+                editRowBtn.style.display = 'flex';
+            }
+
+            const editsMap = getStoredOdoEdits();
+            const hasEdited = keys.some(k => editsMap[k] && !editsMap[k]._deleted && editsMap[k].fields && Object.keys(editsMap[k].fields).length > 0);
+            revertBtn.style.display = hasEdited ? 'flex' : 'none';
+
+            menu.style.display = 'block';
+            const rect = menu.getBoundingClientRect();
+            let x = ev.clientX;
+            let y = ev.clientY;
+            if (x + rect.width > window.innerWidth - 8) x = Math.max(8, window.innerWidth - rect.width - 8);
+            if (y + rect.height > window.innerHeight - 8) y = Math.max(8, window.innerHeight - rect.height - 8);
+            menu.style.left = x + 'px';
+            menu.style.top = y + 'px';
+        });
+    });
+
+    document.addEventListener('click', (ev) => {
+        const menu = document.getElementById('odoContextMenu');
+        if (menu && menu.style.display === 'block' && !menu.contains(ev.target)) {
+            hideOdoContextMenu();
+        }
+    });
+    document.addEventListener('scroll', hideOdoContextMenu, true);
+    document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') {
+            hideOdoContextMenu();
+            closeOdoEditModal();
+        }
+    });
+});
+
 </script>
 
 <!-- Global Fast Tooltip Injected -->
@@ -7445,8 +8456,31 @@ window.forceSyncLocalToCloud = async function() {
         localStorage.setItem('GHN_NCC_TRIP_NOTES', JSON.stringify(mergedNotes));
         localStorage.setItem('GHN_ACTION_LOGS', JSON.stringify(mergedLogs));
 
+        // Đồng bộ hai chiều chỉnh sửa ODO nhân viên (__ODO_EDITS__)
+        let odoEditsNeedPush = false;
+        let mergedOdoEditsForPush = null;
+        try {
+            const localOdoEdits = JSON.parse(localStorage.getItem('GHN_ODO_EDITS') || '{}');
+            let parsedCloudOdoEdits = {};
+            if (cloudOverrides['__ODO_EDITS__']) {
+                parsedCloudOdoEdits = cloudOverrides['__ODO_EDITS__'];
+                if (typeof parsedCloudOdoEdits === 'string') parsedCloudOdoEdits = JSON.parse(parsedCloudOdoEdits);
+            }
+            mergedOdoEditsForPush = typeof mergeOdoEditsObjects === 'function'
+                ? mergeOdoEditsObjects(localOdoEdits, parsedCloudOdoEdits)
+                : { ...parsedCloudOdoEdits, ...localOdoEdits };
+            localStorage.setItem('GHN_ODO_EDITS', JSON.stringify(mergedOdoEditsForPush));
+            if (Object.keys(mergedOdoEditsForPush).length > 0 && JSON.stringify(mergedOdoEditsForPush) !== JSON.stringify(parsedCloudOdoEdits)) {
+                odoEditsNeedPush = true;
+            }
+        } catch(e) { console.error('Sync __ODO_EDITS__ merge error:', e); }
+
         // --- 2. TÌM NHỮNG KEY CÓ SỰ THAY ĐỔI Ở LOCAL ĐỂ ĐẨY LÊN CLOUD ---
         const keysToSync = [];
+        if (odoEditsNeedPush && mergedOdoEditsForPush) {
+            localOverrides['__ODO_EDITS__'] = JSON.stringify(mergedOdoEditsForPush);
+            keysToSync.push('__ODO_EDITS__');
+        }
         const allLocalKeys = new Set([...Object.keys(localOverrides), ...Object.keys(localNotes), ...Object.keys(localLogs)]);
         
         for (const key of allLocalKeys) {

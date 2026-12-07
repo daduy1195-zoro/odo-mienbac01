@@ -2462,8 +2462,94 @@ async function loadAllData() {
 
         // ═══════════════════════════════════════
         // XỬ LÝ DANH SÁCH NV CHUẨN (Master)
-        // Cột: A=MãNV, B=Tên, C=Biển số, D=NCC, E=Loại xe, F=Tỉnh, G=Kho
+        // Cột: A=MãNV, B=Tên, C=Biển số, D=NCC, E=Loại xe, F=Tỉnh, G=Kho, K=Biển tăng cường, L=Tên/ID khác NV nhập
         // ═══════════════════════════════════════
+        const parseMasterAltAliases = (rawColL) => {
+            if (!rawColL) return [];
+            const IGNORE_TAGS = new Set(['GH', 'PH', 'NVGH', 'NVPH', '-']);
+            return String(rawColL)
+                .split(/[\n,;|]+/)
+                .map(s => s.trim())
+                .filter(s => s && !IGNORE_TAGS.has(s.toUpperCase()))
+                .map(rawItem => {
+                    let aliasCode = '';
+                    let namePart = rawItem;
+                    const trailCode = rawItem.match(/(\d{5,8})[^\w\d]*$/);
+                    const leadCode = !trailCode ? rawItem.match(/^[^\w\d]*(\d{5,8})(?:[\s\-_:]+|$)/) : null;
+                    if (trailCode) {
+                        aliasCode = trailCode[1];
+                        namePart = rawItem.substring(0, trailCode.index).trim();
+                    } else if (leadCode) {
+                        aliasCode = leadCode[1];
+                        namePart = rawItem.substring(leadCode[0].length).trim();
+                    }
+                    namePart = String(namePart).replace(/^[\s\-_\(\[\]\,:]+|[\s\-_\(\[\]\,:]+$/g, '').trim();
+                    namePart = stripWarehouseFromName(namePart);
+                    const toneName = namePart
+                        ? normalizeTone(namePart.normalize('NFC').toUpperCase()).replace(/\s+/g, ' ').trim()
+                        : '';
+                    const asciiName = namePart
+                        ? removeDiacritics(namePart).toUpperCase().replace(/[^A-Z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
+                        : '';
+                    const fullAscii = removeDiacritics(rawItem).toUpperCase().replace(/[^A-Z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+                    return { raw: rawItem, code: aliasCode, toneName, asciiName, fullAscii };
+                })
+                .filter(a => a.code || a.toneName || a.asciiName);
+        };
+
+        const findMasterByAltAlias = (mList, rawFull, parsedToneName, parsedCode) => {
+            if (!mList || !mList.length) return null;
+            const repTone = String(parsedToneName || '').replace(/\s+/g, ' ').trim();
+            const repAscii = removeDiacritics(repTone).toUpperCase().replace(/[^A-Z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+            const repCode = String(parsedCode || '').trim();
+            const repFullAscii = removeDiacritics(String(rawFull || '')).toUpperCase().replace(/[^A-Z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+
+            // Nếu bản ghi đã khớp 100% (cả dấu tên + mã chuẩn) với 1 NV gốc trong Master thì giữ nguyên NV gốc đó
+            if (repCode && repTone && mList.some(m => m.code === repCode && m.name.replace(/\s+/g, ' ').trim() === repTone)) {
+                return null;
+            }
+
+            // 1. Ưu tiên khớp chính xác cả dấu tiếng Việt + mã NV (hoặc chỉ mã / chỉ tên theo cấu hình cột L)
+            for (const m of mList) {
+                if (!m.altAliases || !m.altAliases.length) continue;
+                for (const a of m.altAliases) {
+                    if (a.code && a.toneName) {
+                        if (repCode === a.code && repTone === a.toneName) return m;
+                    } else if (a.code && !a.toneName) {
+                        if (repCode === a.code) return m;
+                    } else if (!a.code && a.toneName) {
+                        if (repTone === a.toneName && (!repCode || repCode === m.code)) return m;
+                    }
+                }
+            }
+
+            // 2. Khớp không dấu (ASCII) cho trường hợp NV nhập không dấu / khác hoa thường so với cột L
+            for (const m of mList) {
+                if (!m.altAliases || !m.altAliases.length) continue;
+                for (const a of m.altAliases) {
+                    if (a.code && a.asciiName) {
+                        if (repCode === a.code && repAscii === a.asciiName) return m;
+                    } else if (!a.code && a.asciiName) {
+                        if (repAscii === a.asciiName && (!repCode || repCode === m.code)) return m;
+                    }
+                    if (a.fullAscii && repFullAscii && repFullAscii === a.fullAscii) return m;
+                }
+            }
+
+            // 3. Khớp tên alias chính xác + mã NV bị gõ thiếu/nhầm 1-2 số (VD: NGUYEN TUAN HUNG 317127 vs cột L NGUYEN TUAN HUNG 3171217)
+            if (repCode && repAscii && !mList.some(other => other.code === repCode)) {
+                for (const m of mList) {
+                    if (!m.altAliases || !m.altAliases.length) continue;
+                    for (const a of m.altAliases) {
+                        if (!a.asciiName || repAscii !== a.asciiName) continue;
+                        const targetCode = a.code || m.code;
+                        if (targetCode && levenshtein(repCode, targetCode) <= 2) return m;
+                    }
+                }
+            }
+            return null;
+        };
+
         masterList = [];
         allMasterRows.forEach(r => {
             if (!r || r.length < 3) return;
@@ -2476,6 +2562,7 @@ async function loadAllData() {
             const note = (r[9] || '').trim();
             const backupStr = ((r[10] || '') + ' ' + (r[7] || '')).trim().toUpperCase(); // Lấy cả cột K và cột H (đề phòng Proxy API bị giới hạn 10 cột A-J)
             const backupPlates = backupStr ? backupStr.split(/[\n,;]+/).map(p => String(p).replace(/[\s\-\.]/g, '')).filter(Boolean) : [];
+            const altAliases = parseMasterAltAliases(r[11]); // Cột L: Tên khác mà nhân viên nhập
             if (!code || !name) return;
             
             let startDate = null;
@@ -2490,7 +2577,7 @@ async function loadAllData() {
             }
             }
             
-            masterList.push({ code, name, plate, ncc, province, warehouse, backupPlates, note, startDate });
+            masterList.push({ code, name, plate, ncc, province, warehouse, backupPlates, altAliases, note, startDate });
         });
         console.log(`✅ Master list: ${masterList.length} NV`);
 
@@ -2522,7 +2609,13 @@ async function loadAllData() {
                 const normFullName = removeDiacritics(fullName).toUpperCase();
                 // Chỉ fallback dựa trên tên nếu Kho bị bỏ trống hoặc chung chung (tránh trùng tên người ở tỉnh khác như Ninh Bình)
                 const isGenericOrEmpty = !warehouse || warehouse.toUpperCase().includes('MIỀN BẮC') || warehouse.toUpperCase() === 'GXT';
-                const mMatch = masterList.find(m =>
+                const aliasWhMatch = findMasterByAltAlias(
+                    masterList,
+                    fullName,
+                    normalizeTone(fullName.replace(/(\d{5,8})[^\w\d]*$/, '').trim().normalize('NFC').toUpperCase()),
+                    (fullName.match(/(\d{5,8})[^\w\d]*$/) || [])[1] || ''
+                );
+                const mMatch = aliasWhMatch || masterList.find(m =>
                     (m.code && fullName.includes(m.code)) ||
                     (normPlate && m.plate && normPlate === m.plate) ||
                     // Nếu match bằng TÊN, phải đảm bảo KHÔNG XUNG ĐỘT MÃ (nghĩa là fullName không chứa 1 mã nào đó sai khác với m.code > 2)
@@ -2546,6 +2639,17 @@ async function loadAllData() {
                 nameRaw = String(nameRaw).replace(/[\s\-_\(\[\]\,]+$/, '');
             }
 
+            // ★ Tách tên kho khỏi tên NV nếu NV ghi nhầm kho vào tên ★
+            nameRaw = stripWarehouseFromName(nameRaw);
+
+            // 2b. Đối chiếu Cột L ("Tên khác mà nhân viên nhập") trong Master List để nhận diện thẳng tên + mã NV chuẩn
+            let name = normalizeTone(nameRaw.normalize('NFC').toUpperCase());
+            const aliasMasterMatch = findMasterByAltAlias(masterList, fullName, name, code);
+            if (aliasMasterMatch) {
+                name = aliasMasterMatch.name;
+                code = aliasMasterMatch.code;
+            }
+
             // 3. Tự động tìm lại mã NV từ Master List nếu NV gõ thiếu mã
             if (!code && masterList && masterList.length > 0) {
                 const normNameOnly = removeDiacritics(nameRaw).toUpperCase();
@@ -2557,13 +2661,9 @@ async function loadAllData() {
                     code = mMatch.code;
                 }
             }
-
-            // ★ Tách tên kho khỏi tên NV nếu NV ghi nhầm kho vào tên ★
-            nameRaw = stripWarehouseFromName(nameRaw);
             
             // ★ BỎ QUA NHÂN VIÊN CTV ★
             if (code && typeof ctvCodes !== 'undefined' && ctvCodes.has(code)) continue;
-            const name = normalizeTone(nameRaw.normalize('NFC').toUpperCase());
             const area = (r[3] || '').trim();
             const rawDate = (r[4] || '').trim();
             const dateStr = normalizeToDDMMYYYY(rawDate);
@@ -2774,6 +2874,17 @@ async function loadAllData() {
                 }
             }
         });
+
+        // Đối chiếu lại Cột L ("Tên khác mà nhân viên nhập") một lần nữa sau khi gộp theo tần suất
+        if (masterList && masterList.length > 0) {
+            employeeData.forEach(entry => {
+                const postAliasMatch = findMasterByAltAlias(masterList, entry.fullName || `${entry.name} ${entry.code}`, entry.name, entry.code);
+                if (postAliasMatch) {
+                    entry.name = postAliasMatch.name;
+                    entry.code = postAliasMatch.code;
+                }
+            });
+        }
 
         // Áp dụng lại các chỉnh sửa trực tiếp của quản lý (ưu tiên cao nhất sau chuẩn hóa)
         if (typeof applyAllOdoEdits === 'function') applyAllOdoEdits();

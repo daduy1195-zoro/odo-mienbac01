@@ -2612,16 +2612,29 @@ async function loadAllData() {
             const hourStart = (r[8] || '').trim();
             const hourEnd = (r[colHourEnd] || '').toString().trim();
                     
-                    let imgLinks = [];
-                    r.forEach(col => {
-                        const s = String(col).trim();
-                        if (s.startsWith('http')) {
-                            const links = s.split(/[\s,;]+/).filter(l => l.startsWith('http'));
-                            imgLinks.push(...links);
+                    const col10Links = String(r[10] || '').trim().split(/[\s,;]+/).filter(l => l.startsWith('http'));
+                    const col11Links = String(r[11] || '').trim().split(/[\s,;]+/).filter(l => l.startsWith('http'));
+                    let imgStart = '', imgEnd = '';
+                    if (col10Links.length > 0 || col11Links.length > 0) {
+                        if (col10Links.length >= 2 && col11Links.length === 0) {
+                            imgStart = col10Links[0];
+                            imgEnd = col10Links[1];
+                        } else {
+                            imgStart = col10Links[0] || '';
+                            imgEnd = col11Links[0] || '';
                         }
-                    });
-                    const imgStart = imgLinks[0] || '';
-                    const imgEnd = imgLinks[1] || '';
+                    } else {
+                        let imgLinks = [];
+                        r.forEach(col => {
+                            const s = String(col).trim();
+                            if (s.startsWith('http')) {
+                                const links = s.split(/[\s,;]+/).filter(l => l.startsWith('http'));
+                                imgLinks.push(...links);
+                            }
+                        });
+                        imgStart = imgLinks[0] || '';
+                        imgEnd = imgLinks[1] || '';
+                    }
 
 
 
@@ -3304,8 +3317,8 @@ function renderDailyTable(filtered) {
             <td ${edAttr('hourStart', e.hourStart || '')} style="font-family:Calibri, sans-serif;white-space:nowrap;">${escapeHtml(e.hourStart || '—')}</td>
             <td ${edAttr('hourEnd', e.hourEnd || '')} style="font-family:Calibri, sans-serif;white-space:nowrap;">${escapeHtml(e.hourEnd || '—')}</td>
             <td ${edAttr('hourEnd', otDisplay === '—' ? '' : otDisplay)} style="font-weight:700;color:${otColor};text-align:center;">${escapeHtml(otDisplay)}</td>
-            <td ${edAttr('kmStart', String(e.kmStart || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgStart && e.imgStart.startsWith('http')) ? `<a href="${e.imgStart}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO đi (Chuột phải để Copy/Sửa)">${escapeHtml(String(e.kmStart))}</a>` : escapeHtml(String(e.kmStart))}</td>
-            <td ${edAttr('kmEnd', String(e.kmEnd || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgEnd && e.imgEnd.startsWith('http')) ? `<a href="${e.imgEnd}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO về (Chuột phải để Copy/Sửa)">${escapeHtml(String(e.kmEnd))}</a>` : escapeHtml(String(e.kmEnd))}</td>
+            <td ${edAttr('kmStart', String(e.kmStart || e.imgStart || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${renderOdoKmCellHtml(e.kmStart, e.imgStart, 'Ảnh đi')}</td>
+            <td ${edAttr('kmEnd', String(e.kmEnd || e.imgEnd || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${renderOdoKmCellHtml(e.kmEnd, e.imgEnd, 'Ảnh về')}</td>
             <td ${edAttr('_row_km', isNaN(km) ? '' : String(km))} style="font-weight:700; color:${!isNaN(km) && km < 0 ? 'var(--danger)' : !isNaN(km) && km > 200 ? 'var(--danger)' : !isNaN(km) && km > 150 ? '#f0ad4e' : 'var(--success)'}">${!isNaN(km) && km < 0 ? '⚠️ ' + escapeHtml(String(kmDisplay)) + ' (gõ sai!)' : escapeHtml(String(kmDisplay))}</td>
             <td class="odo-editable-cell" data-odo-keys="${escapeHtml(odoKey)}" data-odo-readonly="1" data-odo-copy="${escapeHtml(matchedRouteVal)}" style="font-size:12px; min-width: 250px; white-space: normal;">${routeHtml}</td>
             <td class="odo-editable-cell" data-odo-keys="${escapeHtml(odoKey)}" data-odo-readonly="1" data-odo-copy="${escapeHtml(matchedTripCodeVal)}">${tripHtml}</td>
@@ -3315,6 +3328,23 @@ function renderDailyTable(filtered) {
 
     html += '</tbody></table>';
     container.innerHTML = html;
+}
+
+function renderOdoKmCellHtml(kmVal, imgUrl, fallbackLabel) {
+    const rawStr = String(kmVal || '').trim();
+    const isUrlInKm = rawStr.startsWith('http');
+    const valStr = isUrlInKm ? '' : rawStr;
+    const effectiveImg = (imgUrl && imgUrl.startsWith('http')) ? imgUrl : (isUrlInKm ? rawStr : '');
+    const titleTip = fallbackLabel === 'Ảnh đi'
+        ? 'Xem ảnh ODO đi (Chuột phải để Copy/Sửa)'
+        : 'Xem ảnh ODO về (Chuột phải để Copy/Sửa)';
+    if (effectiveImg) {
+        if (valStr) {
+            return `<a href="${effectiveImg}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="${titleTip}">${escapeHtml(valStr)}</a>`;
+        }
+        return `<a href="${effectiveImg}" target="_blank" onclick="this.style.opacity='0.5'" style="color:#60a5fa;text-decoration:underline;cursor:pointer;font-size:12px;font-weight:600;" title="${titleTip}">${fallbackLabel}</a>`;
+    }
+    return valStr ? escapeHtml(valStr) : '—';
 }
 
 // ====== RENDER XẾP HẠNG ======
@@ -3784,8 +3814,8 @@ function renderFraudWarnings(filtered) {
             <td ${edAttr('hourStart', e.hourStart || '')} style="font-family:Calibri, sans-serif;">${escapeHtml(e.hourStart || '—')}</td>
             <td ${edAttr('hourEnd', e.hourEnd || '')} style="font-family:Calibri, sans-serif;">${escapeHtml(e.hourEnd || '—')}</td>
             <td ${edAttr('hourEnd', otDisplay === '—' ? '' : otDisplay)} style="font-weight:700;color:${otColor};">${escapeHtml(otDisplay)}</td>
-            <td ${edAttr('kmStart', String(e.kmStart || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgStart && e.imgStart.startsWith('http')) ? `<a href="${e.imgStart}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO đi (Chuột phải để Copy/Sửa)">${escapeHtml(String(e.kmStart))}</a>` : escapeHtml(String(e.kmStart))}</td>
-            <td ${edAttr('kmEnd', String(e.kmEnd || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgEnd && e.imgEnd.startsWith('http')) ? `<a href="${e.imgEnd}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO về (Chuột phải để Copy/Sửa)">${escapeHtml(String(e.kmEnd))}</a>` : escapeHtml(String(e.kmEnd))}</td>
+            <td ${edAttr('kmStart', String(e.kmStart || e.imgStart || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${renderOdoKmCellHtml(e.kmStart, e.imgStart, 'Ảnh đi')}</td>
+            <td ${edAttr('kmEnd', String(e.kmEnd || e.imgEnd || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${renderOdoKmCellHtml(e.kmEnd, e.imgEnd, 'Ảnh về')}</td>
             <td ${edAttr('_row_km', f.km !== null ? String(f.km) : '')} style="font-weight:700;color:${f.km < 0 || f.km > 200 ? 'var(--danger)' : 'var(--success)'};">${escapeHtml(String(kmDisplay))}</td>
             <td>${reasonBadges}</td>
             <td style="white-space:nowrap;">${editLink}</td>
@@ -3987,8 +4017,8 @@ function renderTypoWarnings(filtered) {
                 <td ${edAttr('code', e.code || '')}><span class="badge badge-info">${escapeHtml(e.code) || '—'}</span></td>
                 <td ${edAttr('plate', formatPlate(e.plate) || '')} style="font-family:Calibri, sans-serif;">${escapeHtml(formatPlate(e.plate) || '-')}</td>
                 <td ${edAttr('shortWH', e.shortWH || '')}>${escapeHtml(e.shortWH)}</td>
-                <td ${edAttr('kmStart', String(e.kmStart || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgStart && e.imgStart.startsWith('http')) ? `<a href="${e.imgStart}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO đi (Chuột phải để Copy/Sửa)">${escapeHtml(String(e.kmStart))}</a>` : escapeHtml(String(e.kmStart))}</td>
-                <td ${edAttr('kmEnd', String(e.kmEnd || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${(e.imgEnd && e.imgEnd.startsWith('http')) ? `<a href="${e.imgEnd}" target="_blank" onclick="this.style.opacity='0.5'" style="color:var(--text);text-decoration:underline;cursor:pointer;" title="Xem ảnh ODO về (Chuột phải để Copy/Sửa)">${escapeHtml(String(e.kmEnd))}</a>` : escapeHtml(String(e.kmEnd))}</td>
+                <td ${edAttr('kmStart', String(e.kmStart || e.imgStart || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${renderOdoKmCellHtml(e.kmStart, e.imgStart, 'Ảnh đi')}</td>
+                <td ${edAttr('kmEnd', String(e.kmEnd || e.imgEnd || ''))} style="font-family:Calibri, sans-serif; text-align:center;">${renderOdoKmCellHtml(e.kmEnd, e.imgEnd, 'Ảnh về')}</td>
                 <td ${edAttr('_row_km', String(km))} style="font-weight:700;color:var(--danger);">⚠️ ${km.toLocaleString()}</td>
                 <td style="white-space:nowrap;">${editLink}</td>
             </tr>`;
@@ -7971,11 +8001,11 @@ function ensureOdoEditUiElements() {
                             <input type="text" id="odoInp_hourEnd" placeholder="VD: 17:30">
                         </div>
                         <div class="odo-field-group" data-group="kmStart">
-                            <label>ODO Đi (Km bắt đầu)</label>
+                            <label style="display:flex;justify-content:space-between;align-items:center;"><span>ODO Đi (Km bắt đầu)</span><a id="odoModalImgStart" href="#" target="_blank" style="display:none;color:#60a5fa;text-decoration:underline;font-size:11px;font-weight:600;">🖼️ Ảnh đi</a></label>
                             <input type="text" id="odoInp_kmStart" placeholder="VD: 208502">
                         </div>
                         <div class="odo-field-group" data-group="kmEnd">
-                            <label>ODO Về (Km kết thúc)</label>
+                            <label style="display:flex;justify-content:space-between;align-items:center;"><span>ODO Về (Km kết thúc)</span><a id="odoModalImgEnd" href="#" target="_blank" style="display:none;color:#60a5fa;text-decoration:underline;font-size:11px;font-weight:600;">🖼️ Ảnh về</a></label>
                             <input type="text" id="odoInp_kmEnd" placeholder="VD: 208618">
                         </div>
                     </div>
@@ -8157,6 +8187,25 @@ window.openOdoEditModal = function(odoKeys, focusField = null, suggestions = nul
             ? (typeof formatPlate === 'function' ? formatPlate(first.plate || '') : (first.plate || ''))
             : String(first[f] ?? '');
     });
+
+    const imgStartEl = document.getElementById('odoModalImgStart');
+    const imgEndEl = document.getElementById('odoModalImgEnd');
+    if (imgStartEl) {
+        if (!isBulk && first.imgStart && first.imgStart.startsWith('http')) {
+            imgStartEl.href = first.imgStart;
+            imgStartEl.style.display = 'inline';
+        } else {
+            imgStartEl.style.display = 'none';
+        }
+    }
+    if (imgEndEl) {
+        if (!isBulk && first.imgEnd && first.imgEnd.startsWith('http')) {
+            imgEndEl.href = first.imgEnd;
+            imgEndEl.style.display = 'inline';
+        } else {
+            imgEndEl.style.display = 'none';
+        }
+    }
 
     // Hiển thị thanh gợi ý chuẩn (nếu có từ tab Cảnh báo gõ sai)
     const suggestBar = document.getElementById('odoModalSuggestBar');

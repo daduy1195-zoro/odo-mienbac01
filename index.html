@@ -1180,6 +1180,10 @@ function getCycleRange(monthStr) {
 
 function isInCycle(dateObj, monthStr) {
     if (!dateObj || !monthStr) return false;
+    if (typeof dateObj.getFullYear !== 'function') {
+        dateObj = new Date(dateObj);
+    }
+    if (isNaN(dateObj.getTime())) return false;
     const range = getCycleRange(monthStr);
     if (!range) return false;
     // So sánh chỉ ngày (bỏ giờ)
@@ -1484,12 +1488,19 @@ document.addEventListener('DOMContentLoaded', () => {
         updateFilters();
         renderAll();
         loadNccData();
-        if (typeof loadNccTripData === 'function') loadNccTripData().then(() => {
-            if (typeof renderNccTrip === 'function') renderNccTrip();
-            if (typeof loadNccData === 'function') loadNccData();
-            if (typeof renderLastmile === 'function') renderLastmile(true);
-            if (typeof renderRecon3Way === 'function') renderRecon3Way();
-        });
+        const runNccReload = () => {
+            if (typeof loadNccTripData === 'function') loadNccTripData().then(() => {
+                if (typeof renderNccTrip === 'function') renderNccTrip();
+                if (typeof loadNccData === 'function') loadNccData();
+                if (typeof renderLastmile === 'function') renderLastmile(true);
+                if (typeof renderRecon3Way === 'function') renderRecon3Way();
+            });
+        };
+        if (typeof loadCloudData === 'function') {
+            loadCloudData({ silent: true }).then(() => runNccReload()).catch(() => runNccReload());
+        } else {
+            runNccReload();
+        }
     };
     window.applyFilters = applyFilters; // Expose globally for HTML onchange
 
@@ -2133,11 +2144,109 @@ function normalizeSupplierName(name) {
     return clean;
 }
 
-// ====== ĐỒNG BỘ CLOUD ======
+// ====== ĐỒNG BỘ CLOUD (ĐA NGƯỜI DÙNG REALTIME) ======
 const SYNC_API_URL = 'https://script.google.com/macros/s/AKfycbwJr2pgITDURfuT_H3zGUYXUEC2SzvM0V_JNSFPqLwexGLElVlGPSpzPXMXpmE4R25e4g/exec';
+const CLOUD_POLL_INTERVAL_MS = 15 * 1000; // Tự động đồng bộ ngầm mỗi 15 giây giữa các tài khoản
+const _recentLocalEditTs = {};
+let _loadCloudInFlight = null;
+let _initialCloudDataLoaded = false;
+let _cloudPollTimer = null;
+
+function markLocalKeyEdited(key) {
+    if (key) _recentLocalEditTs[key] = Date.now();
+}
+
+function parseVnDateTimeMs(str) {
+    if (!str) return 0;
+    const s = String(str).trim();
+    let m = s.match(/^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?[\s,]+(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (m) {
+        return new Date(parseInt(m[6], 10), parseInt(m[5], 10) - 1, parseInt(m[4], 10), parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3] || '0', 10)).getTime() || 0;
+    }
+    m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})[\s,]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/);
+    if (m) {
+        return new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10), parseInt(m[4], 10), parseInt(m[5], 10), parseInt(m[6] || '0', 10)).getTime() || 0;
+    }
+    const parsed = Date.parse(s);
+    return isNaN(parsed) ? 0 : parsed;
+}
+
+function getLatestLogTimeMs(arr) {
+    if (!Array.isArray(arr) || arr.length === 0) return 0;
+    let maxMs = 0;
+    for (let i = 0; i < arr.length; i++) {
+        const ms = parseVnDateTimeMs(arr[i] && arr[i].time);
+        if (ms > maxMs) maxMs = ms;
+    }
+    return maxMs;
+}
+
+function mergeLogEntries(localArr, cloudArr, maxItems = 25, newestFirst = false) {
+    const a = Array.isArray(localArr) ? localArr : [];
+    const b = Array.isArray(cloudArr) ? cloudArr : [];
+    if (a.length === 0 && b.length === 0) return [];
+    const seen = new Set();
+    const combined = [];
+    for (const item of [...b, ...a]) {
+        if (!item || typeof item !== 'object') continue;
+        const sig = `${item.time || ''}|${item.user || ''}|${item.email || ''}|${item.action || ''}|${item.details || ''}`;
+        if (seen.has(sig)) continue;
+        seen.add(sig);
+        combined.push(item);
+    }
+    combined.sort((x, y) => {
+        const tx = parseVnDateTimeMs(x.time);
+        const ty = parseVnDateTimeMs(y.time);
+        if (tx !== ty) return newestFirst ? (ty - tx) : (tx - ty);
+        return 0;
+    });
+    return newestFirst ? combined.slice(0, maxItems) : combined.slice(-maxItems);
+}
+
+function getActiveUser() {
+    if (typeof currentUser !== 'undefined' && currentUser && currentUser.name) {
+        return currentUser;
+    }
+    try {
+        const saved = localStorage.getItem('GHN_USER_INFO');
+        if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && parsed.name && parsed.email) {
+                currentUser = parsed;
+                if (typeof renderUserInfo === 'function') renderUserInfo();
+                return currentUser;
+            }
+        }
+    } catch (e) {}
+    return null;
+}
+
+async function recordUserAccessLog() {
+    const user = (typeof currentUser !== 'undefined' && currentUser && currentUser.email) ? currentUser : null;
+    if (!user || !user.email) return;
+    if (sessionStorage.getItem('GHN_ACCESS_LOGGED') === user.email) return;
+    if (!_initialCloudDataLoaded) return;
+
+    sessionStorage.setItem('GHN_ACCESS_LOGGED', user.email);
+    try {
+        const allLogs = JSON.parse(localStorage.getItem('GHN_ACTION_LOGS') || '{}');
+        const newEntry = {
+            time: new Date().toLocaleString('vi-VN'),
+            user: user.name || user.email,
+            email: user.email
+        };
+        allLogs['__ACCESS__'] = mergeLogEntries([newEntry], allLogs['__ACCESS__'] || [], 200, true);
+        localStorage.setItem('GHN_ACTION_LOGS', JSON.stringify(allLogs));
+        markLocalKeyEdited('__ACCESS__');
+        syncToCloud('__ACCESS__', undefined, undefined, allLogs['__ACCESS__']);
+    } catch (e) {
+        console.error('Lỗi ghi log truy cập:', e);
+    }
+}
 
 async function syncToCloud(key, overrides, note, logs, tripObj = null) {
     if (!SYNC_API_URL) return;
+    markLocalKeyEdited(key);
     try {
         const payload = { key: key };
         if (overrides !== undefined) payload.code = overrides;
@@ -2167,130 +2276,342 @@ async function syncToCloud(key, overrides, note, logs, tripObj = null) {
     } catch(e) { console.error("syncToCloud Error:", e); }
 }
 
-async function loadCloudData() {
-    if (!SYNC_API_URL) return;
-    try {
-        const res = await fetch(SYNC_API_URL + '?t=' + new Date().getTime(), { cache: 'no-store' });
-        const json = await res.json();
-        if (json.status === 'success' && json.data) {
-            const localOverrides = JSON.parse(localStorage.getItem('GHN_NCC_TRIP_OVERRIDES') || '{}');
-            const localNotes = JSON.parse(localStorage.getItem('GHN_NCC_TRIP_NOTES') || '{}');
-            const localLogs = JSON.parse(localStorage.getItem('GHN_ACTION_LOGS') || '{}');
-            
-            const cloudOverrides = json.data.overrides || {};
-            const cloudNotes = json.data.notes || {};
-            const cloudLogs = json.data.logs || {};
+async function loadCloudData(opts = {}) {
+    if (!SYNC_API_URL) return { nccChanged: false, odoChanged: false, accessChanged: false };
+    if (_loadCloudInFlight) return _loadCloudInFlight;
 
+    _loadCloudInFlight = (async () => {
+        const changes = { nccChanged: false, odoChanged: false, accessChanged: false };
+        try {
+            const res = await fetch(SYNC_API_URL + '?t=' + new Date().getTime(), { cache: 'no-store' });
+            const json = await res.json();
+            if (json.status === 'success' && json.data) {
+                const prevOverridesRaw = localStorage.getItem('GHN_NCC_TRIP_OVERRIDES') || '{}';
+                const prevNotesRaw = localStorage.getItem('GHN_NCC_TRIP_NOTES') || '{}';
+                const prevOdoRaw = localStorage.getItem('GHN_ODO_EDITS') || '{}';
+                const prevVirtualsRaw = localStorage.getItem('GHN_VIRTUAL_TRIPS') || '{}';
+                const prevPlateMapRaw = localStorage.getItem('GHN_PLATE_MAPPING') || '{}';
 
-            const mergedOverrides = { ...localOverrides };
-            const mergedNotes = { ...localNotes };
-            const mergedLogs = { ...localLogs };
-            
-            const allKeys = new Set([...Object.keys(cloudOverrides), ...Object.keys(localOverrides), ...Object.keys(cloudNotes), ...Object.keys(localNotes), ...Object.keys(cloudLogs), ...Object.keys(localLogs)]);
-            
-            for (const k of allKeys) {
-                if (k.startsWith('__')) {
-                    if (cloudOverrides[k] !== undefined) mergedOverrides[k] = cloudOverrides[k];
-                    if (cloudNotes[k] !== undefined) mergedNotes[k] = cloudNotes[k];
-                    
+                const localOverrides = JSON.parse(prevOverridesRaw);
+                const localNotes = JSON.parse(prevNotesRaw);
+                const localLogs = JSON.parse(localStorage.getItem('GHN_ACTION_LOGS') || '{}');
+                const prevAccessRaw = JSON.stringify(localLogs['__ACCESS__'] || []);
+                let nonAccessLogsChanged = false;
+
+                const cloudOverrides = json.data.overrides || {};
+                const cloudNotes = json.data.notes || {};
+                const cloudLogs = json.data.logs || {};
+
+                const mergedOverrides = { ...localOverrides };
+                const mergedNotes = { ...localNotes };
+                const mergedLogs = { ...localLogs };
+
+                const nowMs = Date.now();
+                const allKeys = new Set([
+                    ...Object.keys(cloudOverrides), ...Object.keys(localOverrides),
+                    ...Object.keys(cloudNotes), ...Object.keys(localNotes),
+                    ...Object.keys(cloudLogs), ...Object.keys(localLogs)
+                ]);
+
+                for (const k of allKeys) {
+                    if (k.startsWith('__')) {
+                        if (cloudOverrides[k] !== undefined) mergedOverrides[k] = cloudOverrides[k];
+                        if (cloudNotes[k] !== undefined) mergedNotes[k] = cloudNotes[k];
+                        const maxSpecial = (k === '__ACCESS__') ? 200 : 100;
+                        mergedLogs[k] = mergeLogEntries(localLogs[k], cloudLogs[k], maxSpecial, true);
+                        continue;
+                    }
+
+                    mergedLogs[k] = mergeLogEntries(localLogs[k], cloudLogs[k], 25, false);
+                    if (!nonAccessLogsChanged && JSON.stringify(mergedLogs[k]) !== JSON.stringify(localLogs[k] || [])) {
+                        nonAccessLogsChanged = true;
+                    }
+
                     const cLogLen = Array.isArray(cloudLogs[k]) ? cloudLogs[k].length : 0;
                     const lLogLen = Array.isArray(localLogs[k]) ? localLogs[k].length : 0;
-                    if (cLogLen > lLogLen) mergedLogs[k] = cloudLogs[k];
-                    continue;
-                }
-                
-                const cLogLen = Array.isArray(cloudLogs[k]) ? cloudLogs[k].length : 0;
-                const lLogLen = Array.isArray(localLogs[k]) ? localLogs[k].length : 0;
-                
-                // Never let cloud overwrite a local __CLEARED__ unless cloud has explicitly more logs
-                let cloudIsNewer = cLogLen > lLogLen;
-                if (cLogLen === lLogLen && localOverrides[k] === undefined && cloudOverrides[k] !== undefined) {
-                    cloudIsNewer = true;
-                }
-                
-                if (cloudIsNewer) {
-                    if (cloudOverrides[k] !== undefined) mergedOverrides[k] = cloudOverrides[k];
-                    if (cloudNotes[k] !== undefined) mergedNotes[k] = cloudNotes[k];
-                    if (cloudLogs[k] !== undefined) mergedLogs[k] = cloudLogs[k];
-                } else if (localOverrides[k] === '__CLEARED__') {
-                    // Force preserve local __CLEARED__ if cloud isn't strictly newer
-                    mergedOverrides[k] = '__CLEARED__';
-                }
-            }
-            
-            // Đồng bộ Chuyến Ảo (Virtual Trips)
-            if (cloudOverrides['__VIRTUAL_TRIPS__']) {
-                try {
-                    const localVirtuals = JSON.parse(localStorage.getItem('GHN_VIRTUAL_TRIPS') || '{}');
-                    let parsedCloudVirtuals = cloudOverrides['__VIRTUAL_TRIPS__'];
-                    if (typeof parsedCloudVirtuals === 'string') parsedCloudVirtuals = JSON.parse(parsedCloudVirtuals);
-                    const mergedVirtuals = { ...localVirtuals, ...parsedCloudVirtuals };
-                    localStorage.setItem('GHN_VIRTUAL_TRIPS', JSON.stringify(mergedVirtuals));
-                } catch(e) { console.error("Error:", e); }
-            }
-            
-            // Đồng bộ Plate Mapping (Học biển số)
-            if (cloudOverrides['__PLATE_MAPPING__']) {
-                try {
-                    const localMapping = JSON.parse(localStorage.getItem('GHN_PLATE_MAPPING') || '{}');
-                    let parsedCloud = cloudOverrides['__PLATE_MAPPING__'];
-                    if (typeof parsedCloud === 'string') parsedCloud = JSON.parse(parsedCloud);
-                    const mergedMapping = { ...localMapping, ...parsedCloud };
-                    localStorage.setItem('GHN_PLATE_MAPPING', JSON.stringify(mergedMapping));
-                    
-                    // Nếu từ điển nội bộ của user này nhiều hơn trên Cloud (do học từ phiên bản trước),
-                    // tự động đẩy nó lên Cloud để mọi người cùng nhận được
-                    if (Object.keys(localMapping).length > Object.keys(parsedCloud || {}).length) {
-                        if (typeof syncToCloud === 'function') {
-                            syncToCloud('__PLATE_MAPPING__', JSON.stringify(mergedMapping), undefined, undefined);
+                    const cMaxMs = getLatestLogTimeMs(cloudLogs[k]);
+                    const lMaxMs = getLatestLogTimeMs(localLogs[k]);
+
+                    if (_recentLocalEditTs[k] && (nowMs - _recentLocalEditTs[k] < 60000) && mergedLogs[k].length > cLogLen && cLogLen > 0) {
+                        syncToCloud(k, undefined, undefined, mergedLogs[k]);
+                    }
+
+                    // Giữ nguyên thao tác vừa bấm trong 12 giây gần nhất (đợi POST Apps Script ghi xong), trừ khi Cloud đã có thao tác mới hơn hẳn
+                    if (_recentLocalEditTs[k] && (nowMs - _recentLocalEditTs[k] < 12000) && !(cMaxMs > lMaxMs && lMaxMs > 0)) {
+                        continue;
+                    }
+
+                    let cloudIsNewer = false;
+                    if (cMaxMs > 0 && lMaxMs > 0) {
+                        cloudIsNewer = (cMaxMs >= lMaxMs);
+                    } else if (cMaxMs > 0 && lMaxMs === 0) {
+                        cloudIsNewer = true;
+                    } else if (cMaxMs === 0 && lMaxMs === 0) {
+                        cloudIsNewer = (cLogLen > lLogLen) ||
+                            (cLogLen === lLogLen && (cloudOverrides[k] !== undefined || cloudNotes[k] !== undefined));
+                    }
+
+                    if (cloudIsNewer) {
+                        if (cloudOverrides[k] !== undefined) {
+                            mergedOverrides[k] = cloudOverrides[k];
+                        } else if (cLogLen > 0 && cloudLogs[k][cLogLen - 1] && cloudLogs[k][cLogLen - 1].details === 'Xóa mã') {
+                            mergedOverrides[k] = '__CLEARED__';
+                        }
+                        if (cloudNotes[k] !== undefined) {
+                            mergedNotes[k] = cloudNotes[k];
+                        }
+                    } else {
+                        if (localOverrides[k] === '__CLEARED__') {
+                            mergedOverrides[k] = '__CLEARED__';
+                        }
+                        if (localNotes[k] === undefined && cloudNotes[k] !== undefined) {
+                            mergedNotes[k] = cloudNotes[k];
                         }
                     }
-                } catch(e) { console.error("Error:", e); }
-            }
-
-            // Đồng bộ Chỉnh sửa ODO Nhân viên (__ODO_EDITS__)
-            try {
-                const localOdoEdits = JSON.parse(localStorage.getItem('GHN_ODO_EDITS') || '{}');
-                let parsedCloudOdoEdits = {};
-                if (cloudOverrides['__ODO_EDITS__']) {
-                    parsedCloudOdoEdits = cloudOverrides['__ODO_EDITS__'];
-                    if (typeof parsedCloudOdoEdits === 'string') parsedCloudOdoEdits = JSON.parse(parsedCloudOdoEdits);
                 }
-                const mergedOdoEdits = typeof mergeOdoEditsObjects === 'function'
-                    ? mergeOdoEditsObjects(localOdoEdits, parsedCloudOdoEdits)
-                    : { ...parsedCloudOdoEdits, ...localOdoEdits };
-                localStorage.setItem('GHN_ODO_EDITS', JSON.stringify(mergedOdoEdits));
-                if (Object.keys(mergedOdoEdits).length > 0 && JSON.stringify(mergedOdoEdits) !== JSON.stringify(parsedCloudOdoEdits)) {
-                    if (typeof syncToCloud === 'function') {
-                        syncToCloud('__ODO_EDITS__', JSON.stringify(mergedOdoEdits), undefined, mergedLogs['__ODO_EDITS__']);
+
+                // Đồng bộ Chuyến Ảo (Virtual Trips) — hỗ trợ cả đánh dấu và bỏ đánh dấu
+                if (cloudOverrides['__VIRTUAL_TRIPS__'] || Object.keys(mergedOverrides).some(k => k.startsWith('VIRTUAL_'))) {
+                    try {
+                        const localVirtuals = JSON.parse(prevVirtualsRaw);
+                        let parsedCloudVirtuals = {};
+                        if (cloudOverrides['__VIRTUAL_TRIPS__']) {
+                            parsedCloudVirtuals = cloudOverrides['__VIRTUAL_TRIPS__'];
+                            if (typeof parsedCloudVirtuals === 'string') parsedCloudVirtuals = JSON.parse(parsedCloudVirtuals);
+                        }
+                        const recentlyEditedVirtual = _recentLocalEditTs['__VIRTUAL_TRIPS__'] && (nowMs - _recentLocalEditTs['__VIRTUAL_TRIPS__'] < 12000);
+                        const mergedVirtuals = recentlyEditedVirtual
+                            ? { ...parsedCloudVirtuals, ...localVirtuals }
+                            : { ...(parsedCloudVirtuals || {}) };
+                        Object.keys(mergedOverrides).forEach(vk => {
+                            if (!vk.startsWith('VIRTUAL_')) return;
+                            if (_recentLocalEditTs[vk] && (nowMs - _recentLocalEditTs[vk] < 12000)) return;
+                            const tCode = vk.slice('VIRTUAL_'.length);
+                            if (mergedOverrides[vk] === 'VIRTUAL') mergedVirtuals[tCode] = true;
+                            else if (mergedOverrides[vk] === 'NOT_VIRTUAL') delete mergedVirtuals[tCode];
+                        });
+                        localStorage.setItem('GHN_VIRTUAL_TRIPS', JSON.stringify(mergedVirtuals));
+                    } catch(e) { console.error("Error:", e); }
+                }
+
+                // Đồng bộ Plate Mapping (Học biển số)
+                if (cloudOverrides['__PLATE_MAPPING__']) {
+                    try {
+                        const localMapping = JSON.parse(prevPlateMapRaw);
+                        let parsedCloud = cloudOverrides['__PLATE_MAPPING__'];
+                        if (typeof parsedCloud === 'string') parsedCloud = JSON.parse(parsedCloud);
+                        const mergedMapping = { ...localMapping, ...parsedCloud };
+                        localStorage.setItem('GHN_PLATE_MAPPING', JSON.stringify(mergedMapping));
+
+                        if (Object.keys(localMapping).length > Object.keys(parsedCloud || {}).length) {
+                            if (typeof syncToCloud === 'function') {
+                                syncToCloud('__PLATE_MAPPING__', JSON.stringify(mergedMapping), undefined, undefined);
+                            }
+                        }
+                    } catch(e) { console.error("Error:", e); }
+                }
+
+                // Đồng bộ Chỉnh sửa ODO Nhân viên (__ODO_EDITS__)
+                try {
+                    const localOdoEdits = JSON.parse(prevOdoRaw);
+                    let parsedCloudOdoEdits = {};
+                    if (cloudOverrides['__ODO_EDITS__']) {
+                        parsedCloudOdoEdits = cloudOverrides['__ODO_EDITS__'];
+                        if (typeof parsedCloudOdoEdits === 'string') parsedCloudOdoEdits = JSON.parse(parsedCloudOdoEdits);
+                    }
+                    const mergedOdoEdits = typeof mergeOdoEditsObjects === 'function'
+                        ? mergeOdoEditsObjects(localOdoEdits, parsedCloudOdoEdits)
+                        : { ...parsedCloudOdoEdits, ...localOdoEdits };
+                    const nextOdoRaw = JSON.stringify(mergedOdoEdits);
+                    localStorage.setItem('GHN_ODO_EDITS', nextOdoRaw);
+                    window.__cachedOdoEditsMap = mergedOdoEdits;
+                    if (nextOdoRaw !== prevOdoRaw) changes.odoChanged = true;
+                    if (Object.keys(mergedOdoEdits).length > 0 && nextOdoRaw !== JSON.stringify(parsedCloudOdoEdits)) {
+                        if (typeof syncToCloud === 'function') {
+                            syncToCloud('__ODO_EDITS__', nextOdoRaw, undefined, mergedLogs['__ODO_EDITS__']);
+                        }
+                    }
+                } catch(e) { console.error("Error syncing __ODO_EDITS__:", e); }
+
+                const nextOverridesRaw = JSON.stringify(mergedOverrides);
+                const nextNotesRaw = JSON.stringify(mergedNotes);
+                const nextVirtualsRaw = localStorage.getItem('GHN_VIRTUAL_TRIPS') || '{}';
+                const nextPlateMapRaw = localStorage.getItem('GHN_PLATE_MAPPING') || '{}';
+                const nextAccessRaw = JSON.stringify(mergedLogs['__ACCESS__'] || []);
+
+                if (nextOverridesRaw !== prevOverridesRaw || nextNotesRaw !== prevNotesRaw || nextVirtualsRaw !== prevVirtualsRaw || nextPlateMapRaw !== prevPlateMapRaw || nonAccessLogsChanged) {
+                    changes.nccChanged = true;
+                }
+                if (nextAccessRaw !== prevAccessRaw) {
+                    changes.accessChanged = true;
+                }
+
+                localStorage.setItem('GHN_NCC_TRIP_OVERRIDES', nextOverridesRaw);
+                localStorage.setItem('GHN_NCC_TRIP_NOTES', nextNotesRaw);
+                localStorage.setItem('GHN_ACTION_LOGS', JSON.stringify(mergedLogs));
+                _initialCloudDataLoaded = true;
+                if (!opts.silent) {
+                    console.log('✅ Đã tải và hợp nhất dữ liệu đồng bộ từ Cloud thành công!');
+                }
+
+                if (!opts.skipAccessHook) {
+                    await recordUserAccessLog();
+                }
+            }
+        } catch(e) {
+            console.error('Lỗi tải dữ liệu cloud:', e);
+        } finally {
+            _loadCloudInFlight = null;
+        }
+        return changes;
+    })();
+
+    return _loadCloudInFlight;
+}
+
+function isUserEditingDom() {
+    if (typeof document === 'undefined') return false;
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT')) {
+        if (typeof ae.closest === 'function' && ae.closest('#nccTripContainer, #lastmileContainer, #dailyTableContainer, #fraudContainer, #typoContainer, #odoEditModal, #suggestionPopup')) {
+            return true;
+        }
+    }
+    const editModal = document.getElementById('odoEditModal');
+    if (editModal && editModal.style && editModal.style.display && editModal.style.display !== 'none') return true;
+    const sugPopup = document.getElementById('suggestionPopup');
+    if (sugPopup && sugPopup.style && sugPopup.style.display && sugPopup.style.display !== 'none') return true;
+    return false;
+}
+
+function applyCloudStateToMemory(changes = { nccChanged: true, odoChanged: true, accessChanged: false }) {
+    if (!changes.nccChanged && !changes.odoChanged && !changes.accessChanged) return;
+
+    if (changes.accessChanged) {
+        const accessModal = document.getElementById('accessLogModal');
+        if (accessModal && accessModal.style && accessModal.style.display === 'flex' && typeof showAccessLogs === 'function') {
+            showAccessLogs(true);
+        }
+    }
+
+    if (!changes.nccChanged && !changes.odoChanged) return;
+
+    if (isUserEditingDom()) {
+        window._pendingCloudUiRefresh = {
+            nccChanged: Boolean((window._pendingCloudUiRefresh && window._pendingCloudUiRefresh.nccChanged) || changes.nccChanged),
+            odoChanged: Boolean((window._pendingCloudUiRefresh && window._pendingCloudUiRefresh.odoChanged) || changes.odoChanged),
+            accessChanged: false
+        };
+        if (!window._pendingCloudBlurBound && typeof document.addEventListener === 'function') {
+            window._pendingCloudBlurBound = true;
+            document.addEventListener('focusout', function onBlurFlush() {
+                setTimeout(() => {
+                    if (!isUserEditingDom() && window._pendingCloudUiRefresh) {
+                        const pending = window._pendingCloudUiRefresh;
+                        window._pendingCloudUiRefresh = null;
+                        applyCloudStateToMemory(pending);
+                    }
+                }, 150);
+            });
+        }
+        return;
+    }
+
+    if (changes.odoChanged && typeof employeeData !== 'undefined' && Array.isArray(employeeData) && employeeData.length > 0) {
+        if (typeof applyAllOdoEdits === 'function') applyAllOdoEdits();
+        if (typeof refreshAllViewsAfterOdoEdit === 'function') refreshAllViewsAfterOdoEdit();
+    }
+
+    if (changes.nccChanged && typeof isNccTripLoaded !== 'undefined' && isNccTripLoaded && typeof nccTripData !== 'undefined' && Array.isArray(nccTripData) && nccTripData.length > 0) {
+        let overridesCache = {}, notesCache = {}, logsCache = {};
+        try {
+            overridesCache = JSON.parse(localStorage.getItem('GHN_NCC_TRIP_OVERRIDES') || '{}');
+            notesCache = JSON.parse(localStorage.getItem('GHN_NCC_TRIP_NOTES') || '{}');
+            logsCache = JSON.parse(localStorage.getItem('GHN_ACTION_LOGS') || '{}');
+        } catch (e) {}
+
+        const SPECIAL_UPPER = ['GHN OFF', 'NCC OFF', 'OFF', 'PHẠT', 'PHAT', 'GHN_OFF', 'NCC_OFF'];
+        let dirtyLegacyStore = false;
+
+        nccTripData.forEach(r => {
+            if (!r || !r.finalKey) return;
+            const fk = r.finalKey;
+            if (Array.isArray(r._legacyKeys)) {
+                for (const lk of r._legacyKeys) {
+                    if (!lk || lk === fk) continue;
+                    if (overridesCache[lk] !== undefined && (overridesCache[fk] === undefined || getLatestLogTimeMs(logsCache[lk]) > getLatestLogTimeMs(logsCache[fk]))) {
+                        overridesCache[fk] = overridesCache[lk];
+                        dirtyLegacyStore = true;
+                    }
+                    if (!notesCache[fk] && notesCache[lk]) {
+                        notesCache[fk] = notesCache[lk];
+                        dirtyLegacyStore = true;
+                    }
+                    if (logsCache[lk]) {
+                        const mergedL = mergeLogEntries(logsCache[fk], logsCache[lk], 25, false);
+                        if (JSON.stringify(mergedL) !== JSON.stringify(logsCache[fk] || [])) {
+                            logsCache[fk] = mergedL;
+                            dirtyLegacyStore = true;
+                        }
                     }
                 }
-            } catch(e) { console.error("Error syncing __ODO_EDITS__:", e); }
-
-            localStorage.setItem('GHN_NCC_TRIP_OVERRIDES', JSON.stringify(mergedOverrides));
-            localStorage.setItem('GHN_NCC_TRIP_NOTES', JSON.stringify(mergedNotes));
-            localStorage.setItem('GHN_ACTION_LOGS', JSON.stringify(mergedLogs));
-            console.log('✅ Đã tải và hợp nhất dữ liệu đồng bộ từ Cloud thành công!');
-
-            // Cleanup wrong __CLEARED__ has been removed. __CLEARED__ is a valid user action (Unmatch) and must be preserved.
-
-            
-            // Log access after loading data
-            if (typeof currentUser !== 'undefined' && currentUser && !sessionStorage.getItem('GHN_ACCESS_LOGGED')) {
-                sessionStorage.setItem('GHN_ACCESS_LOGGED', '1');
-                if (!mergedLogs['__ACCESS__']) mergedLogs['__ACCESS__'] = [];
-                mergedLogs['__ACCESS__'].unshift({
-                    time: new Date().toLocaleString('vi-VN'),
-                    user: currentUser.name,
-                    email: currentUser.email
-                });
-                if (mergedLogs['__ACCESS__'].length > 150) mergedLogs['__ACCESS__'].pop();
-                localStorage.setItem('GHN_ACTION_LOGS', JSON.stringify(mergedLogs));
-                syncToCloud('__ACCESS__', undefined, undefined, mergedLogs['__ACCESS__']);
             }
+
+            if (overridesCache[fk] !== undefined) {
+                if (overridesCache[fk] === '__CLEARED__') {
+                    r.ghnTripCode = '';
+                    r.isCleared = true;
+                    r.isManualMatch = false;
+                } else {
+                    r.ghnTripCode = overridesCache[fk];
+                    r.isCleared = false;
+                    r.isManualMatch = Boolean(r.ghnTripCode && !SPECIAL_UPPER.includes(String(r.ghnTripCode).toUpperCase().trim()));
+                }
+            } else {
+                r.isCleared = false;
+                r.isManualMatch = false;
+                r.ghnTripCode = r._intrinsicSpecialCode || null;
+            }
+
+            r.note = notesCache[fk] !== undefined ? notesCache[fk] : '';
+            r.actionLogs = Array.isArray(logsCache[fk]) ? [...logsCache[fk]] : [];
+        });
+
+        if (dirtyLegacyStore) {
+            try {
+                localStorage.setItem('GHN_NCC_TRIP_OVERRIDES', JSON.stringify(overridesCache));
+                localStorage.setItem('GHN_NCC_TRIP_NOTES', JSON.stringify(notesCache));
+                localStorage.setItem('GHN_ACTION_LOGS', JSON.stringify(logsCache));
+            } catch (e) {}
         }
-    } catch(e) {
-        console.error('Lỗi tải dữ liệu cloud:', e);
+
+        if (typeof rematchNccTrips === 'function') rematchNccTrips();
+        if (typeof renderNccTrip === 'function') renderNccTrip(true);
+        if (typeof loadNccData === 'function') loadNccData();
+        if (typeof isLastmileLoaded !== 'undefined' && isLastmileLoaded && typeof renderLastmile === 'function') renderLastmile(true);
+        if (typeof renderRecon3Way === 'function') renderRecon3Way();
+    } else if (changes.nccChanged && typeof isLastmileLoaded !== 'undefined' && isLastmileLoaded && typeof renderLastmile === 'function') {
+        renderLastmile(true);
+    }
+}
+
+async function pollCloudSync() {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const changes = await loadCloudData({ silent: true });
+    applyCloudStateToMemory(changes);
+}
+
+function startCloudRealtimePolling() {
+    if (_cloudPollTimer) clearInterval(_cloudPollTimer);
+    _cloudPollTimer = setInterval(pollCloudSync, CLOUD_POLL_INTERVAL_MS);
+    if (!window._cloudVisibilityBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        window._cloudVisibilityBound = true;
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) pollCloudSync();
+        });
+        if (typeof window.addEventListener === 'function') {
+            window.addEventListener('focus', () => pollCloudSync());
+        }
     }
 }
 
@@ -2949,6 +3270,10 @@ async function loadAllData() {
         }
 
         try {
+            // Buộc tải lại dữ liệu mới nhất và áp lại toàn bộ override Cloud khi bấm Làm mới / Auto-refresh
+            isLastmileLoaded = false;
+            isNccTripLoaded = false;
+            window.currentLoadedMonth = '';
             await loadLastmileData();
             await loadNccTripData();
         } catch(e) {
@@ -4922,15 +5247,18 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
                 if (!ncc) return;
                 const fp = normPlateKey(m.plate);
                 if (fp.length >= 6 && !masterFixedPlateNcc.has(fp)) masterFixedPlateNcc.set(fp, ncc);
-                if (Array.isArray(m.extraPlates)) {
-                    m.extraPlates.forEach(ep => {
-                        const nep = normPlateKey(ep);
-                        if (nep.length >= 6) {
-                            if (!masterExtraPlateNcc.has(nep)) masterExtraPlateNcc.set(nep, ncc);
-                            else if (masterExtraPlateNcc.get(nep) !== ncc) masterExtraPlateNcc.set(nep, ''); // Đa NCC dùng chung xe tăng cường
-                        }
-                    });
-                }
+                const rawExtras = [];
+                if (Array.isArray(m.extraPlates)) rawExtras.push(...m.extraPlates);
+                else if (m.extraPlates) rawExtras.push(...String(m.extraPlates).split(/[,;/\s]+/));
+                if (Array.isArray(m.backupPlates)) rawExtras.push(...m.backupPlates);
+                else if (m.backupPlates) rawExtras.push(...String(m.backupPlates).split(/[,;/\s]+/));
+                rawExtras.forEach(ep => {
+                    const nep = normPlateKey(ep);
+                    if (nep.length >= 6) {
+                        if (!masterExtraPlateNcc.has(nep)) masterExtraPlateNcc.set(nep, ncc);
+                        else if (masterExtraPlateNcc.get(nep) !== ncc) masterExtraPlateNcc.set(nep, ''); // Đa NCC dùng chung xe tăng cường
+                    }
+                });
             });
         }
 
@@ -4957,6 +5285,11 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
                 if (odoMajorPlateNcc.get(np)) return odoMajorPlateNcc.get(np);
                 if (masterFixedPlateNcc.get(np)) return masterFixedPlateNcc.get(np);
                 if (masterExtraPlateNcc.get(np)) return masterExtraPlateNcc.get(np);
+            }
+            // Fallback cố định cho Kho Hải Dương không đánh số Xe (NAK Hải Dương luôn có Xe 80..82 / Đàm Lộc; xe không STT xe là Đạo Trường An)
+            const khoColVal = (colKho > -1 ? (r[colKho] || '') : (r[26] || '')).toString().toLowerCase();
+            if (!veh && khoColVal.includes('hải dương') && np.length >= 6 && !/OFF|NGHI/i.test(np)) {
+                return 'Đạo Trường An';
             }
             return '';
         };
@@ -5436,51 +5769,65 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
         
         let tripNote = '';
         let isManualMatch = false;
+        let isCleared = false;
         let actionLogs = [];
+        const intrinsicSpecialCode = isRowOff
+            ? ((isGhnOffByCol || routeLower.includes('ghn off') || kmStartLower.includes('ghn off') || kmEndLower.includes('ghn off')) ? 'GHN OFF' : 'NCC OFF')
+            : ((!matchedTripCode && (routeLower.includes('phạt') || routeLower.includes('phat') || totVal < 0)) ? 'Phạt' : null);
+        const rawPlate = colPlate > -1 ? (row[colPlate] || '').toString().trim() : plate;
+        const timeSuffix = `${normTime(hourStart)}_${normTime(hourEnd)}`;
+        const dupSuffix = dupCount > 0 ? `_dup${dupCount}` : '';
+        const oldKeys = [
+            `All_${plate}_${dateStr}_${timeSuffix}${dupSuffix}`,
+            `ALL_${plate}_${dateStr}_${timeSuffix}${dupSuffix}`,
+            `All_${rawPlate}_${dateStr}_${timeSuffix}${dupSuffix}`,
+            `${actualNcc}_${sourceRow}`,
+            baseKeyOld,
+            `${actualNcc}_${rawPlate}_${dateStr}_${route}`,
+            `${actualNcc}_${rawPlate.replace(/-/g, '')}_${dateStr}_${route}`,
+            `${nccName}_${plate}_${dateStr}_${route}`,
+            `All_${plate}_${dateStr}_${route}`,
+            `${nccName}_${rawPlate}_${dateStr}_${route}`,
+            `${nccName}_${rawPlate.replace(/-/g, '')}_${dateStr}_${route}`
+        ];
         
         try {
-            // Migration: recover old keys
-            const rawPlate = colPlate > -1 ? (row[colPlate] || '').toString().trim() : plate;
-            const oldKeys = [
-                `${actualNcc}_${sourceRow}`,
-                baseKeyOld,
-                `${actualNcc}_${rawPlate}_${dateStr}_${route}`,
-                `${actualNcc}_${rawPlate.replace(/-/g, '')}_${dateStr}_${route}`,
-                `${nccName}_${plate}_${dateStr}_${route}`,
-                `${nccName}_${rawPlate}_${dateStr}_${route}`,
-                `${nccName}_${rawPlate.replace(/-/g, '')}_${dateStr}_${route}`
-            ];
-            
+            // Migration: recover old keys (bao gồm cả key All_... và key theo route cũ)
+            let anyMigrated = false;
             for (const oldKey of oldKeys) {
-                let migrated = false;
-                
-                if (overridesCache[finalKey] === undefined && overridesCache[oldKey] !== undefined) {
+                if (!oldKey || oldKey === finalKey) continue;
+                if (overridesCache[oldKey] !== undefined && (overridesCache[finalKey] === undefined || getLatestLogTimeMs(logsCache[oldKey]) > getLatestLogTimeMs(logsCache[finalKey]))) {
                     overridesCache[finalKey] = overridesCache[oldKey];
                     localStorage.setItem('GHN_NCC_TRIP_OVERRIDES', JSON.stringify(overridesCache));
-                    migrated = true;
+                    anyMigrated = true;
                 }
-                if (notesCache[finalKey] === undefined && notesCache[oldKey] !== undefined) {
+                if (!notesCache[finalKey] && notesCache[oldKey]) {
                     notesCache[finalKey] = notesCache[oldKey];
                     localStorage.setItem('GHN_NCC_TRIP_NOTES', JSON.stringify(notesCache));
-                    migrated = true;
+                    anyMigrated = true;
                 }
-                if (logsCache[finalKey] === undefined && logsCache[oldKey] !== undefined) {
-                    logsCache[finalKey] = logsCache[oldKey];
-                    localStorage.setItem('GHN_ACTION_LOGS', JSON.stringify(logsCache));
-                    migrated = true;
+                if (logsCache[oldKey]) {
+                    const mergedOldLogs = typeof mergeLogEntries === 'function'
+                        ? mergeLogEntries(logsCache[finalKey], logsCache[oldKey], 25, false)
+                        : (logsCache[finalKey] || logsCache[oldKey]);
+                    if (JSON.stringify(mergedOldLogs) !== JSON.stringify(logsCache[finalKey] || [])) {
+                        logsCache[finalKey] = mergedOldLogs;
+                        localStorage.setItem('GHN_ACTION_LOGS', JSON.stringify(logsCache));
+                        anyMigrated = true;
+                    }
                 }
-                
-                if (migrated && typeof syncToCloud === 'function') {
-                    syncToCloud(finalKey, overridesCache[finalKey], notesCache[finalKey], logsCache[finalKey]);
-                    break;
-                }
+            }
+            if (anyMigrated && typeof syncToCloud === 'function') {
+                syncToCloud(finalKey, overridesCache[finalKey], notesCache[finalKey], logsCache[finalKey]);
             }
         } catch(e) { console.error("Error:", e); }
         try {
             if (overridesCache[finalKey] !== undefined) {
                 matchedTripCode = overridesCache[finalKey];
-                if (matchedTripCode === '__CLEARED__') matchedTripCode = '';
-                if (matchedTripCode && !['GHN OFF', 'NCC OFF', 'OFF', 'Phạt', 'PHẠT', 'GHN_OFF', 'NCC_OFF'].includes(String(matchedTripCode).toUpperCase())) {
+                if (matchedTripCode === '__CLEARED__') {
+                    matchedTripCode = '';
+                    isCleared = true;
+                } else if (matchedTripCode && !['GHN OFF', 'NCC OFF', 'OFF', 'Phạt', 'PHẠT', 'GHN_OFF', 'NCC_OFF'].includes(String(matchedTripCode).toUpperCase())) {
                     isManualMatch = true;
                 }
             }
@@ -5488,7 +5835,7 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
                 tripNote = notesCache[finalKey];
             }
             try {
-                if (logsCache[finalKey]) actionLogs = logsCache[finalKey];
+                if (logsCache[finalKey]) actionLogs = [...logsCache[finalKey]];
             } catch(e) { console.error("Error:", e); }
 
         } catch(e) { console.error("Error:", e); }
@@ -5499,6 +5846,8 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
             kmStart, kmEnd, kmDiff, hourStart, hourEnd,
             otHours, otRate, otFee,
             finalKey: finalKey,
+            _legacyKeys: oldKeys,
+            _intrinsicSpecialCode: intrinsicSpecialCode,
             kmOver, kmOverFee, monthlyRate, dailyRate,
             colGhnTrip: colGhnTrip > -1 ? colGhnTrip + 1 : 29,
         colGhnNote: colGhnNote > -1 ? colGhnNote + 1 : 30,
@@ -5506,6 +5855,7 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
             warehouse,
             ghnTripCode: matchedTripCode,
             isManualMatch: isManualMatch,
+            isCleared: isCleared,
             note: tripNote,
             actionLogs: actionLogs,
             sheetId: sheetId || '',
@@ -5760,19 +6110,12 @@ function updateNccTripNote(index, value) {
         try {
             const notes = JSON.parse(localStorage.getItem("GHN_NCC_TRIP_NOTES") || "{}");
             const r = nccTripData[index];
-            const key = `${r.ncc}_${r.plate}_${r.dateStr}_${r.route}`;
-            if (value) {
-                notes[key] = value;
-            } else {
-                delete notes[key];
-            }
+            const key = r.finalKey || `${r.ncc}_${r.plate}_${r.dateStr}_${r.route}`;
+            notes[key] = value || '';
             localStorage.setItem("GHN_NCC_TRIP_NOTES", JSON.stringify(notes));
-            saveActionLog(key, 'Sửa ghi chú', value || 'Xóa ghi chú');
-            if (nccTripData[index]) {
-                if (!nccTripData[index].actionLogs) nccTripData[index].actionLogs = [];
-                nccTripData[index].actionLogs.push({ time: new Date().toLocaleString('vi-VN'), action: 'Sửa ghi chú', details: value || 'Xóa ghi chú', user: (typeof currentUser !== 'undefined' && currentUser ? currentUser.name : 'Ẩn danh') });
-            }
-            syncToCloud(key, undefined, value, nccTripData[index]?.actionLogs, nccTripData[index]);
+            const updatedLogs = saveActionLog(key, 'Sửa ghi chú', value || 'Xóa ghi chú');
+            nccTripData[index].actionLogs = updatedLogs;
+            syncToCloud(key, undefined, value || '', updatedLogs, nccTripData[index]);
         } catch(e) { console.error("Error:", e); }
     }
 }
@@ -5991,10 +6334,11 @@ function saveActionLog(key, action, details) {
         const logs = JSON.parse(localStorage.getItem('GHN_ACTION_LOGS') || '{}');
         if (!logs[key]) logs[key] = [];
         
-        // Get user info if available
+        const activeUser = typeof getActiveUser === 'function' ? getActiveUser() : currentUser;
         let userName = 'Ẩn danh';
-        if (typeof currentUser !== 'undefined' && currentUser && currentUser.name) {
-            userName = currentUser.name;
+        if (activeUser && activeUser.name) {
+            userName = activeUser.name;
+            if (typeof recordUserAccessLog === 'function') recordUserAccessLog();
         }
         
         logs[key].push({
@@ -6003,8 +6347,10 @@ function saveActionLog(key, action, details) {
             details: details,
             user: userName
         });
-        if (logs[key].length > 10) logs[key] = logs[key].slice(-10); try { localStorage.setItem('GHN_ACTION_LOGS', JSON.stringify(logs)); } catch(e) { console.error('Log save fail', e); }
-    } catch(e) { console.error("Error:", e); }
+        if (logs[key].length > 25) logs[key] = logs[key].slice(-25);
+        try { localStorage.setItem('GHN_ACTION_LOGS', JSON.stringify(logs)); } catch(e) { console.error('Log save fail', e); }
+        return [...logs[key]];
+    } catch(e) { console.error("Error:", e); return []; }
 }
 
 function updateNccTripCode(index, value, suggestedPlate) {
@@ -6036,6 +6382,7 @@ function updateNccTripCode(index, value, suggestedPlate) {
             }
         }
         nccTripData[index].ghnTripCode = value;
+        nccTripData[index].isCleared = !value;
         nccTripData[index].isManualMatch = (value && !['GHN OFF', 'NCC OFF', 'OFF', 'Phạt', 'PHẠT', 'GHN_OFF', 'NCC_OFF'].includes(String(value).toUpperCase())) ? true : false;
         
         // Lưu trữ lâu dài thao tác chốt chuyến/OFF/Phạt vào localStorage
@@ -6045,12 +6392,9 @@ function updateNccTripCode(index, value, suggestedPlate) {
             const key = r.finalKey || `${r.ncc}_${r.plate}_${r.dateStr}_${r.route}`;
             overrides[key] = value || '__CLEARED__';
             try { localStorage.setItem('GHN_NCC_TRIP_OVERRIDES', JSON.stringify(overrides)); } catch(e) { alert('L?i luu tr?! B? nh? tr�nh duy?t d� d?y. D? li?u s? kh�ng du?c luu khi t?i l?i trang.'); console.error(e); }
-            saveActionLog(key, 'Chốt mã chuyến', value || 'Xóa mã');
-            if (nccTripData[index]) {
-                if (!nccTripData[index].actionLogs) nccTripData[index].actionLogs = [];
-                nccTripData[index].actionLogs.push({ time: new Date().toLocaleString('vi-VN'), action: 'Chốt mã chuyến', details: value || 'Xóa mã', user: (typeof currentUser !== 'undefined' && currentUser ? currentUser.name : 'Ẩn danh') });
-            }
-            syncToCloud(key, value || '__CLEARED__', undefined, nccTripData[index]?.actionLogs, nccTripData[index]);
+            const updatedLogs = saveActionLog(key, 'Chốt mã chuyến', value || 'Xóa mã');
+            nccTripData[index].actionLogs = updatedLogs;
+            syncToCloud(key, value || '__CLEARED__', undefined, updatedLogs, nccTripData[index]);
 
         } catch(e) { console.error("Error:", e); }
 
@@ -6087,15 +6431,31 @@ function rematchNccTrips() {
     const normalizeStr = s => s ? String(s).trim().toLowerCase().replace(/[-\s\.]/g, '') : '';
     
     const ghnTripMap = new Map();
-            const globalUsedCodes = new Map();
+    const globalUsedCodes = new Map();
     const ghnDriverMap = new Map();
+    let virtualTrips = {};
+    let reversePlateMapping = {};
+    try {
+        virtualTrips = JSON.parse(localStorage.getItem('GHN_VIRTUAL_TRIPS') || '{}');
+        const plateMapping = JSON.parse(localStorage.getItem('GHN_PLATE_MAPPING') || '{}');
+        Object.entries(plateMapping).forEach(([nccP, realP]) => {
+            if (!reversePlateMapping[realP]) reversePlateMapping[realP] = [];
+            reversePlateMapping[realP].push(nccP);
+        });
+    } catch (e) {}
     
     tripsData.forEach(trip => {
-        if (!trip.tripCode || !trip.dateStr) return;
+        if (!trip.tripCode || !trip.dateStr || virtualTrips[trip.tripCode]) return;
         if (trip.plate) {
             const normPlate = normalizeStr(trip.plate);
             const key = `${normPlate}_${trip.dateStr}`;
             if (!ghnTripMap.has(key)) ghnTripMap.set(key, [trip.tripCode]); else { let arr = ghnTripMap.get(key); if (!arr.includes(trip.tripCode)) arr.push(trip.tripCode); }
+            const mappedNccPlates = reversePlateMapping[normPlate] || [];
+            mappedNccPlates.forEach(nccP => {
+                const mappedKey = `${nccP}_${trip.dateStr}`;
+                if (!ghnTripMap.has(mappedKey)) ghnTripMap.set(mappedKey, [trip.tripCode]);
+                else { let arr = ghnTripMap.get(mappedKey); if (!arr.includes(trip.tripCode)) arr.push(trip.tripCode); }
+            });
         }
         if (trip.driverId) {
             const driverKey = `${String(trip.driverId).trim()}_${trip.dateStr}`;
@@ -6151,6 +6511,11 @@ function rematchNccTrips() {
 
     let matched = 0;
     nccTripData.forEach(r => {
+        // Tôn trọng thao tác Xóa mã (__CLEARED__) của quản lý — tuyệt đối không tự điền lại mã cũ
+        if (r.isCleared) {
+            r.ghnTripCode = '';
+            return;
+        }
         // Ưu tiên trạng thái OFF/Phạt đã được lưu hoặc detect từ parseNccTabData
         const currCode = String(r.ghnTripCode || '').toUpperCase();
         if (['GHN OFF', 'GHN_OFF', 'NCC OFF', 'NCC_OFF', 'OFF', 'PHẠT', 'PHAT'].includes(currCode)) {
@@ -7325,6 +7690,9 @@ function startAutoRefresh() {
 
     // ====== TỰ ĐỘNG GỬI BÁO CÁO TELEGRAM LÚC 17H30 HÀNG NGÀY ======
     startAutoTelegramReport();
+
+    // ====== TỰ ĐỘNG ĐỒNG BỘ CLOUD ĐA NGƯỜI DÙNG MỖI 15 GIÂY ======
+    if (typeof startCloudRealtimePolling === 'function') startCloudRealtimePolling();
 }
 
 let autoReportTimer = null;
@@ -7723,6 +8091,7 @@ function handleGoogleLogin(response) {
         dismissAuthOverlay();
         showToast('✅', 'Đăng nhập thành công: ' + currentUser.name);
         renderUserInfo();
+        recordUserAccessLog();
     }
 }
 
@@ -7734,6 +8103,7 @@ function continueAsUser() {
             dismissAuthOverlay();
             renderUserInfo();
             showToast('✅', 'Xin chào, ' + currentUser.name + '!');
+            recordUserAccessLog();
         }
     } catch(e) { console.error("Error:", e); }
 }
@@ -7779,13 +8149,16 @@ function renderUserInfo() {
 })();
 
 
-function showAccessLogs() {
+function showAccessLogs(skipRefresh = false) {
     let modal = document.getElementById('accessLogModal');
     if (!modal) {
         modal = document.createElement('div');
         modal.id = 'accessLogModal';
         modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);z-index:10001;display:flex;align-items:center;justify-content:center;';
         document.body.appendChild(modal);
+    }
+    if (!skipRefresh && typeof loadCloudData === 'function') {
+        loadCloudData({ silent: true }).then(() => showAccessLogs(true)).catch(() => {});
     }
     
     const logs = JSON.parse(localStorage.getItem('GHN_ACTION_LOGS') || '{}')['__ACCESS__'] || [];
@@ -8024,7 +8397,9 @@ function commitOdoEdits(odoKeys, newFieldsPatch, actionDesc = '') {
     if (!keys.length) return;
 
     const editsMap = getStoredOdoEdits();
-    const actor = (typeof currentUser !== 'undefined' && currentUser && currentUser.name) ? currentUser.name : 'Quản lý';
+    const activeU = typeof getActiveUser === 'function' ? getActiveUser() : currentUser;
+    const actor = (activeU && activeU.name) ? activeU.name : 'Quản lý';
+    if (activeU && typeof recordUserAccessLog === 'function') recordUserAccessLog();
     const nowTs = Date.now();
     let updatedCount = 0;
 
@@ -8087,7 +8462,9 @@ function revertOdoEdits(odoKeys) {
     if (!keys.length) return;
 
     const editsMap = getStoredOdoEdits();
-    const actor = (typeof currentUser !== 'undefined' && currentUser && currentUser.name) ? currentUser.name : 'Quản lý';
+    const activeU = typeof getActiveUser === 'function' ? getActiveUser() : currentUser;
+    const actor = (activeU && activeU.name) ? activeU.name : 'Quản lý';
+    if (activeU && typeof recordUserAccessLog === 'function') recordUserAccessLog();
     const nowTs = Date.now();
     let count = 0;
 
@@ -8724,27 +9101,34 @@ window.forceSyncLocalToCloud = async function() {
             if (k.startsWith('__')) {
                 if (cloudOverrides[k] !== undefined) mergedOverrides[k] = cloudOverrides[k];
                 if (cloudNotes[k] !== undefined) mergedNotes[k] = cloudNotes[k];
-                
-                const cLogLen = Array.isArray(cloudLogs[k]) ? cloudLogs[k].length : 0;
-                const lLogLen = Array.isArray(localLogs[k]) ? localLogs[k].length : 0;
-                if (cLogLen > lLogLen) mergedLogs[k] = cloudLogs[k];
+                const maxSpecial = (k === '__ACCESS__') ? 200 : 100;
+                mergedLogs[k] = mergeLogEntries(localLogs[k], cloudLogs[k], maxSpecial, true);
                 continue;
             }
             
+            mergedLogs[k] = mergeLogEntries(localLogs[k], cloudLogs[k], 25, false);
             const cLogLen = Array.isArray(cloudLogs[k]) ? cloudLogs[k].length : 0;
             const lLogLen = Array.isArray(localLogs[k]) ? localLogs[k].length : 0;
+            const cMaxMs = getLatestLogTimeMs(cloudLogs[k]);
+            const lMaxMs = getLatestLogTimeMs(localLogs[k]);
             
-            let cloudIsNewer = cLogLen > lLogLen;
-            if (cLogLen === lLogLen && localOverrides[k] === undefined && cloudOverrides[k] !== undefined) {
+            let cloudIsNewer = false;
+            if (cMaxMs > 0 && lMaxMs > 0) {
+                cloudIsNewer = (cMaxMs > lMaxMs);
+            } else if (cMaxMs > 0 && lMaxMs === 0) {
                 cloudIsNewer = true;
+            } else if (cMaxMs === 0 && lMaxMs === 0) {
+                cloudIsNewer = (cLogLen > lLogLen) ||
+                    (cLogLen === lLogLen && localOverrides[k] === undefined && (cloudOverrides[k] !== undefined || cloudNotes[k] !== undefined));
             }
             
             if (cloudIsNewer) {
                 if (cloudOverrides[k] !== undefined) mergedOverrides[k] = cloudOverrides[k];
+                else if (cLogLen > 0 && cloudLogs[k][cLogLen - 1] && cloudLogs[k][cLogLen - 1].details === 'Xóa mã') mergedOverrides[k] = '__CLEARED__';
                 if (cloudNotes[k] !== undefined) mergedNotes[k] = cloudNotes[k];
-                if (cloudLogs[k] !== undefined) mergedLogs[k] = cloudLogs[k];
-            } else if (localOverrides[k] === '__CLEARED__') {
-                mergedOverrides[k] = '__CLEARED__';
+            } else {
+                if (localOverrides[k] === '__CLEARED__') mergedOverrides[k] = '__CLEARED__';
+                if (localNotes[k] === undefined && cloudNotes[k] !== undefined) mergedNotes[k] = cloudNotes[k];
             }
         }
         
@@ -8822,13 +9206,13 @@ window.forceSyncLocalToCloud = async function() {
         let sent = 0;
         
         for (const key of keysToSync) {
-            const val = localOverrides[key];
-            const overrideToSync = (val === '__CLEARED__' || val === '') ? null : val;
+            const val = mergedOverrides[key] !== undefined ? mergedOverrides[key] : localOverrides[key];
+            const overrideToSync = (val === '') ? '__CLEARED__' : val;
             const payload = { key: key };
             
             if (overrideToSync !== undefined) payload.code = overrideToSync;
-            if (localNotes[key] !== undefined) payload.note = localNotes[key];
-            if (localLogs[key] !== undefined) payload.logs = localLogs[key];
+            if (mergedNotes[key] !== undefined) payload.note = mergedNotes[key];
+            if (mergedLogs[key] !== undefined) payload.logs = mergedLogs[key];
             
             try {
                 await fetch(SYNC_API_URL, {

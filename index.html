@@ -883,6 +883,7 @@
                 <div class="dropdown" style="display:inline-block;position:relative;">
     <button class="btn btn-outline" style="padding:6px 14px;font-size:13px;" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'block' : 'none'">📋 Copy dữ liệu ▾</button>
     <div class="dropdown-content" style="display:none;position:absolute;right:0;background:var(--bg-card);min-width:160px;box-shadow:0 8px 16px rgba(0,0,0,0.5);z-index:1000;border:1px solid var(--border);border-radius:4px;overflow:hidden;">
+        <button onclick="this.parentElement.style.display='none'; copyNccDataToClipboard('1D4Rea-BEukGccb_zExrAfifdG7rNrjisVkWelRQmoOY')" style="width:100%;text-align:left;padding:10px 16px;background:none;border:none;color:var(--text-primary);cursor:pointer;font-size:13px;border-bottom:1px solid var(--border);">📄 Copy Tháng 12</button>
         <button onclick="this.parentElement.style.display='none'; copyNccDataToClipboard('1VQF2sovkkD3HiB89qTiuZoSqwA9-0iNGiTIa3FPmxzk')" style="width:100%;text-align:left;padding:10px 16px;background:none;border:none;color:var(--text-primary);cursor:pointer;font-size:13px;border-bottom:1px solid var(--border);">📄 Copy Tháng 11</button>
         <button onclick="this.parentElement.style.display='none'; copyNccDataToClipboard('1GNAXAdRCwvoZ_l4TpW1JCPV6QWGzEQiYYezYnliR7Mo')" style="width:100%;text-align:left;padding:10px 16px;background:none;border:none;color:var(--text-primary);cursor:pointer;font-size:13px;border-bottom:1px solid var(--border);">📄 Copy Tháng 10</button>
         <button onclick="this.parentElement.style.display='none'; copyNccDataToClipboard('1baESgXT21dWnZM2D7jllgPDWoPNjAVhhD_6db0eYG78')" style="width:100%;text-align:left;padding:10px 16px;background:none;border:none;color:var(--text-primary);cursor:pointer;font-size:13px;border-bottom:1px solid var(--border);">📄 Copy Tháng 9</button>
@@ -996,7 +997,9 @@ const CONFIG = {
         // THCP Tổng hợp Tháng 10
         { id: '1GNAXAdRCwvoZ_l4TpW1JCPV6QWGzEQiYYezYnliR7Mo', gid: '678803836', ncc: 'ALL', label: 'Tháng 10', cycles: ['2026-09'] },
         // THCP Tổng hợp Tháng 11
-        { id: '1VQF2sovkkD3HiB89qTiuZoSqwA9-0iNGiTIa3FPmxzk', gid: '268120428', ncc: 'ALL', label: 'Tháng 11', cycles: ['2026-10', '2026-11'] }
+        { id: '1VQF2sovkkD3HiB89qTiuZoSqwA9-0iNGiTIa3FPmxzk', gid: '268120428', ncc: 'ALL', label: 'Tháng 11', cycles: ['2026-10'] },
+        // THCP Tổng hợp Tháng 12
+        { id: '1D4Rea-BEukGccb_zExrAfifdG7rNrjisVkWelRQmoOY', gid: '1660722699', ncc: 'ALL', label: 'Tháng 12', cycles: ['2026-11', '2026-12'] }
     ],
 
     // Telegram Proxy (token ẩn trên server Google Apps Script)
@@ -1162,6 +1165,13 @@ function formatPlate(p) {
 // VD: Kỳ 05/2026 = 26/05/2026 → 25/06/2026
 function getCycleRange(monthStr) {
     if (!monthStr) return null;
+    if (monthStr === '2026-11') {
+        // Kỳ đối soát cuối năm Tháng 12/2026 chốt từ 26/11 đến 28/12/2026
+        return { start: new Date(2026, 10, 26), end: new Date(2026, 11, 28) };
+    }
+    if (monthStr === '2026-12') {
+        return { start: new Date(2026, 11, 29), end: new Date(2027, 0, 25) };
+    }
     const [y, m] = monthStr.split('-').map(Number);
     const start = new Date(y, m - 1, 26); // 26 tháng này
     const end = new Date(y, m, 25);       // 25 tháng sau
@@ -1446,7 +1456,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // Tự động tính kỳ đối soát hiện tại (ngày < 26 → tháng trước, ngày >= 26 → tháng này)
     const now = new Date();
     let cycleYear = now.getFullYear();
-    let cycleMonth = now.getDate() >= 26 ? now.getMonth() : (now.getMonth() - 1); // 0-indexed
+    const cycleCutoffDay = (cycleYear === 2026 && now.getMonth() === 11) ? 29 : 26;
+    let cycleMonth = now.getDate() >= cycleCutoffDay ? now.getMonth() : (now.getMonth() - 1); // 0-indexed
     if (cycleMonth < 0) { cycleMonth = 11; cycleYear -= 1; }
     const currentMonthStr = `${cycleYear}-${String(cycleMonth + 1).padStart(2, '0')}`;
 
@@ -4571,22 +4582,24 @@ function parseVietnameseNumber(str) {
             s = s.replace(/,/g, '');
         }
     } else if (s.includes(',')) {
-        // Chỉ có phẩy: "35,147,271" hoặc "35,14"
-        // Nếu có nhiều dấu phẩy HOẶC 3 số sau dấu phẩy cuối cùng -> phẩy là phần ngàn
+        // Chỉ có phẩy: "35,147,271" hoặc "35,14" hoặc "1188028,871"
+        // Nếu có nhiều dấu phẩy HOẶC (1 dấu phẩy, phần trước <= 3 chữ số và phần sau đúng 3 chữ số) -> phẩy là phần ngàn
         const parts = s.split(',');
-        if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3)) {
+        const leadDigits = parts[0].replace(/[^\d]/g, '').length;
+        if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3 && leadDigits > 0 && leadDigits <= 3)) {
             s = s.replace(/,/g, '');
         } else {
-            // "35,14" -> phẩy là thập phân
+            // "35,14" hoặc "1188028,871" -> phẩy là thập phân
             s = s.replace(/,/g, '.');
         }
     } else if (s.includes('.')) {
-        // Chỉ có chấm: "35.147.271" hoặc "35.14"
+        // Chỉ có chấm: "35.147.271" hoặc "35.14" hoặc "1188028.871"
         const parts = s.split('.');
-        if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3)) {
+        const leadDigits = parts[0].replace(/[^\d]/g, '').length;
+        if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3 && leadDigits > 0 && leadDigits <= 3)) {
             s = s.replace(/\./g, '');
         }
-        // Giữ nguyên chấm nếu là "35.14"
+        // Giữ nguyên chấm nếu là "35.14" hoặc "1188028.871"
     } else {
         s = s.replace(/[^\d.-]/g, '');
     }
@@ -4767,11 +4780,16 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
     }
     if (colKmEnd > -1 && colKmDiff === -1) colKmDiff = colKmEnd + 1;
 
-    // Fallback cho file THCP Tháng 8 và Tháng 9 (bị khuyết text ở dòng tiêu đề do merge/filter)
+    // Fallback cho file THCP Tháng 8..12 (bị khuyết text ở dòng tiêu đề do merge/filter hoặc cột A là STT thay vì Tên NCC)
     if (nccName === 'ALL') {
-        const isMonth9 = (colDate === 1) || (rawData[headerRowIdx > -1 ? headerRowIdx : 0] && rawData[headerRowIdx > -1 ? headerRowIdx : 0][1] && rawData[headerRowIdx > -1 ? headerRowIdx : 0][1].toString().toLowerCase().includes('ngày'));
+        const hdrRow0 = rawData[headerRowIdx > -1 ? headerRowIdx : 0] || [];
+        const firstDataRow0 = rawData[(headerRowIdx > -1 ? headerRowIdx : 0) + 1] || [];
+        const isMonth9 = (colDate === 1) || (hdrRow0[1] && hdrRow0[1].toString().toLowerCase().includes('ngày'));
         if (isMonth9) {
-            colDate = 1; colPlate = 2; colVehicle = 3; colRoute = 4; colNcc = 0;
+            const h0 = (hdrRow0[0] || '').toString().trim().toLowerCase();
+            const isCol0Stt = (h0 === 'stt' || h0 === 'tt' || h0 === 'no' || h0 === '#') ||
+                (!h0 && /^\d+([.,]\d+)?(\s*[đ₫])?$/i.test((firstDataRow0[0] || '').toString().trim()));
+            colDate = 1; colPlate = 2; colVehicle = 3; colRoute = 4; colNcc = isCol0Stt ? -1 : 0;
             colOtHours = 9; colOtRate = 10; colOtFee = 11;
             colKmStart = 13; colKmEnd = 14; colKmDiff = 15; colKmOver = 16; colKmOverFee = 18;
             colMonthlyRate = 19; colDailyRate = 20; colTollFee = 21; colHolidayFee = 22; colTotalCost = 23;
@@ -4808,7 +4826,7 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
     // Final fallback
     
     const sheetConfig = CONFIG.NCC_TRIP_SHEETS.find(s => s.id === sheetId);
-    const isMonth9 = sheetConfig && (sheetConfig.label === 'Tháng 9' || sheetConfig.label === 'Tháng 10' || sheetConfig.label === 'Tháng 11');
+    const isMonth9 = sheetConfig && ['Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'].includes(sheetConfig.label);
     if (colKmStart === -1) colKmStart = isMonth9 ? 13 : 14;
     if (colKmEnd === -1) colKmEnd = isMonth9 ? 14 : 15;
     if (colKmDiff === -1) colKmDiff = isMonth9 ? 15 : 16;
@@ -4872,6 +4890,120 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
     console.log(`📊 ${nccName} [${tabName}] cols: otHours=${colOtHours}, otRate=${colOtRate}, otFee=${colOtFee}, kmOver=${colKmOver}, kmOverFee=${colKmOverFee}, monthly=${colMonthlyRate}, daily=${colDailyRate}, toll=${colTollFee}, holiday=${colHolidayFee}, total=${colTotalCost}, kho=${colKho}`);
     
     const startRow = headerRowIdx > -1 ? headerRowIdx + 1 : 0;
+
+    // ★ Tự động suy luận NCC theo cụm xe (STT 1..N / STT xe / Ghi chú / Biển số) khi file Tổng hợp đặt cột A là STT thay vì Tên NCC
+    const inferredRowNcc = {};
+    const isNumericSttCell = (v) => /^\d+([.,]\d+)?(\s*[đ₫])?$/i.test(String(v || '').trim());
+    if (nccName === 'ALL' && colNcc === -1) {
+        const normPlateKey = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const odoPlateVotes = new Map();
+        if (typeof employeeData !== 'undefined' && Array.isArray(employeeData)) {
+            employeeData.forEach(e => {
+                const np = normPlateKey(e.plate);
+                const ncc = normalizeSupplierName(e.supplier);
+                if (np.length >= 6 && ncc) {
+                    if (!odoPlateVotes.has(np)) odoPlateVotes.set(np, new Map());
+                    const m = odoPlateVotes.get(np);
+                    m.set(ncc, (m.get(ncc) || 0) + 1);
+                }
+            });
+        }
+        const odoMajorPlateNcc = new Map();
+        odoPlateVotes.forEach((m, np) => {
+            const sorted = [...m.entries()].sort((a, b) => b[1] - a[1]);
+            if (sorted.length > 0) odoMajorPlateNcc.set(np, sorted[0][0]);
+        });
+
+        const masterFixedPlateNcc = new Map();
+        const masterExtraPlateNcc = new Map();
+        if (typeof masterList !== 'undefined' && Array.isArray(masterList)) {
+            masterList.forEach(m => {
+                const ncc = normalizeSupplierName(m.ncc);
+                if (!ncc) return;
+                const fp = normPlateKey(m.plate);
+                if (fp.length >= 6 && !masterFixedPlateNcc.has(fp)) masterFixedPlateNcc.set(fp, ncc);
+                if (Array.isArray(m.extraPlates)) {
+                    m.extraPlates.forEach(ep => {
+                        const nep = normPlateKey(ep);
+                        if (nep.length >= 6) {
+                            if (!masterExtraPlateNcc.has(nep)) masterExtraPlateNcc.set(nep, ncc);
+                            else if (masterExtraPlateNcc.get(nep) !== ncc) masterExtraPlateNcc.set(nep, ''); // Đa NCC dùng chung xe tăng cường
+                        }
+                    });
+                }
+            });
+        }
+
+        const detectDirectRowNcc = (r) => {
+            if (!r) return '';
+            const veh = (colVehicle > -1 ? r[colVehicle] : '').toString().trim();
+            const vehMatch = veh.match(/^xe\s*(\d+)$/i);
+            if (vehMatch) {
+                const vNum = parseInt(vehMatch[1], 10);
+                if (vNum === 9 || vNum === 11) return 'Thiên Phú';
+                if (vNum >= 60 && vNum <= 79) return 'Duy Phát';
+                if (vNum >= 80 && vNum <= 99) return 'NAK';
+                if (vNum >= 120 && vNum <= 139) return 'Hoàng Minh';
+                if (vNum >= 140 && vNum <= 169) return 'Đại Minh';
+            }
+            const noteCol = (r[24] || '').toString().trim();
+            if (/^(hải phòng|hưng yên)\s+[1-9]$/i.test(noteCol)) return 'Thiên Phú';
+            if (/^(hải phòng|thái bình)\s+0\d$/i.test(noteCol)) return 'Đại Minh';
+            if (/ân thi/i.test(noteCol)) return 'Duy Phát';
+            if (/đàm lộc|thủy nguyên/i.test(noteCol)) return 'NAK';
+
+            const np = normPlateKey(colPlate > -1 ? r[colPlate] : '');
+            if (np.length >= 6 && !/OFF|NGHI/i.test(np) && np !== '29H85960') {
+                if (odoMajorPlateNcc.get(np)) return odoMajorPlateNcc.get(np);
+                if (masterFixedPlateNcc.get(np)) return masterFixedPlateNcc.get(np);
+                if (masterExtraPlateNcc.get(np)) return masterExtraPlateNcc.get(np);
+            }
+            return '';
+        };
+
+        const blocks = [];
+        let curBlock = [];
+        let prevSttNum = 0;
+        let prevVeh = '';
+        for (let bi = startRow; bi < rawData.length; bi++) {
+            const br = rawData[bi];
+            if (!br || br.length < 5) continue;
+            const sttRaw = (br[0] || '').toString().trim();
+            const sttNum = parseInt(sttRaw.replace(/[^\d]/g, ''), 10) || 0;
+            const bVeh = (colVehicle > -1 ? br[colVehicle] : '').toString().trim().toUpperCase();
+            if (curBlock.length > 0 && sttNum === 1 && !(bVeh && bVeh === prevVeh && prevSttNum === 0)) {
+                blocks.push(curBlock);
+                curBlock = [];
+            }
+            curBlock.push(bi);
+            prevSttNum = sttNum;
+            if (bVeh) prevVeh = bVeh;
+        }
+        if (curBlock.length > 0) blocks.push(curBlock);
+
+        blocks.forEach(blk => {
+            const votes = new Map();
+            blk.forEach(idx => {
+                const n = detectDirectRowNcc(rawData[idx]);
+                if (n) votes.set(n, (votes.get(n) || 0) + 1);
+            });
+            let winner = '';
+            if (votes.size > 0) {
+                winner = [...votes.entries()].sort((a, b) => b[1] - a[1])[0][0];
+            } else {
+                for (const idx of blk) {
+                    const np = normPlateKey(colPlate > -1 ? rawData[idx][colPlate] : '');
+                    if (np.length >= 6) {
+                        winner = odoMajorPlateNcc.get(np) || masterFixedPlateNcc.get(np) || masterExtraPlateNcc.get(np) || '';
+                        if (winner) break;
+                    }
+                }
+            }
+            if (winner) {
+                blk.forEach(idx => { inferredRowNcc[idx] = winner; });
+            }
+        });
+    }
     
 
     let overridesCache = {};
@@ -4937,7 +5069,10 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
             const sheetLabel = sheetConfig ? sheetConfig.label : '';
             const isInsideCycle = (dd, mm, yy) => {
                 if (yy !== 2026) return false;
-                if (sheetLabel === 'Tháng 11') {
+                if (sheetLabel === 'Tháng 12') {
+                    if (mm === 11 && dd >= 26) return true;
+                    if (mm === 12 && dd <= 31) return true;
+                } else if (sheetLabel === 'Tháng 11') {
                     if (mm === 10 && dd >= 26) return true;
                     if (mm === 11 && dd <= 25) return true;
                 } else if (sheetLabel === 'Tháng 10') {
@@ -4954,9 +5089,9 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
                     if (mm >= 5 && mm <= 6) return true;
                     if (mm === 7 && dd <= 25) return true;
                 } else {
-                    // Fallback to Month 11
-                    if (mm === 10 && dd >= 26) return true;
-                    if (mm === 11 && dd <= 25) return true;
+                    // Fallback to Month 12
+                    if (mm === 11 && dd >= 26) return true;
+                    if (mm === 12 && dd <= 31) return true;
                 }
                 return false;
             };
@@ -4974,7 +5109,8 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
         }
         let plate = (row[colPlate] || '').toString().trim();
         let actualNcc = nccName;
-        if (colNcc > -1 && row[colNcc]) actualNcc = normalizeSupplierName(row[colNcc].toString().trim());
+        if (colNcc > -1 && row[colNcc] && !isNumericSttCell(row[colNcc])) actualNcc = normalizeSupplierName(row[colNcc].toString().trim());
+        else if (inferredRowNcc[i]) actualNcc = inferredRowNcc[i];
         else actualNcc = normalizeSupplierName(nccName);
         
         if (!dateStr) continue;
@@ -5012,7 +5148,7 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
             };
 
             const isValidPlateStr = (p) => p && !p.includes('OFF') && !p.includes('NGHỈ') && !p.includes('NGHI') && p.length >= 6;
-            const getRowNcc = (r) => (colNcc > -1 && r[colNcc]) ? normalizeSupplierName(r[colNcc].toString().trim()) : actualNcc;
+            const getRowNcc = (r, rIdx) => (colNcc > -1 && r[colNcc] && !isNumericSttCell(r[colNcc])) ? normalizeSupplierName(r[colNcc].toString().trim()) : ((rIdx !== undefined && inferredRowNcc[rIdx]) ? inferredRowNcc[rIdx] : actualNcc);
             const rowVeh = colVehicle > -1 ? (row[colVehicle] || '').toString().trim().toUpperCase() : '';
 
             // 1. Ưu tiên khớp theo NCC + Mã số xe (VD: "Xe 24", "Xe 123") trên toàn bộ sheet
@@ -5023,7 +5159,7 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
                     const p = (rj[colPlate > -1 ? colPlate : 2] || '').toString().trim().toUpperCase();
                     if (!isValidPlateStr(p)) continue;
                     const vj = (rj[colVehicle] || '').toString().trim().toUpperCase();
-                    if (vj === rowVeh && getRowNcc(rj) === actualNcc) {
+                    if (vj === rowVeh && getRowNcc(rj, j) === actualNcc) {
                         inferred = p;
                         inferredWH = extractWHFromRow(rj);
                         break;
@@ -5035,7 +5171,7 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
             if (!inferred) {
                 for (let j = i - 1; j >= Math.max(0, i - 31); j--) {
                     if (!rawData[j] || !rawData[j][colDate > -1 ? colDate : 1] || !rawData[j][colDate > -1 ? colDate : 1].toString().match(/\d/)) continue;
-                    if (getRowNcc(rawData[j]) !== actualNcc) continue;
+                    if (getRowNcc(rawData[j], j) !== actualNcc) continue;
                     let p = (rawData[j][colPlate > -1 ? colPlate : 2] || '').toString().trim().toUpperCase();
                     if (isValidPlateStr(p)) {
                         inferred = p;
@@ -5047,7 +5183,7 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
             if (!inferred) {
                 for (let j = i + 1; j <= Math.min(rawData.length - 1, i + 31); j++) {
                     if (!rawData[j] || !rawData[j][colDate > -1 ? colDate : 1] || !rawData[j][colDate > -1 ? colDate : 1].toString().match(/\d/)) continue;
-                    if (getRowNcc(rawData[j]) !== actualNcc) continue;
+                    if (getRowNcc(rawData[j], j) !== actualNcc) continue;
                     let p = (rawData[j][colPlate > -1 ? colPlate : 2] || '').toString().trim().toUpperCase();
                     if (isValidPlateStr(p)) {
                         inferred = p;
@@ -5063,7 +5199,7 @@ function parseNccTabData(rawData, nccName, ghnTripMap, sheetId, tabName, tabGid,
                 const nccPlateSampleRow = new Map();
                 for (let j = startRow; j < rawData.length; j++) {
                     const rj = rawData[j];
-                    if (!rj || getRowNcc(rj) !== actualNcc) continue;
+                    if (!rj || getRowNcc(rj, j) !== actualNcc) continue;
                     const p = (rj[colPlate > -1 ? colPlate : 2] || '').toString().trim().toUpperCase();
                     if (!isValidPlateStr(p)) continue;
                     nccPlateCounts.set(p, (nccPlateCounts.get(p) || 0) + 1);
